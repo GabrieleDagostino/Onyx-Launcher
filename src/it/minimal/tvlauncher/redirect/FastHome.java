@@ -620,7 +620,7 @@ public final class FastHome {
                 + "ok*) echo 'Instant Home attivo.';; "
                 + "notfound*) echo 'Instant Home attivo: aggancerà il telecomando alla prossima pressione.';; "
                 + "nocopy*) echo 'Instant Home non supportato su questa TV: resterà attivo il fallback Accessibilità.';; "
-                + "busy*) echo 'Telecomando occupato da un'\''altra app di rimappatura.';; "
+                + "busy*) echo \"Telecomando occupato da un'altra app di rimappatura.\";; "
                 + "*) echo 'Instant Home avviato (verifica stato tra qualche secondo).';; "
                 + "esac";
         return script(c, true)
