@@ -19,6 +19,7 @@ public final class LauncherPrefs {
     private static final String KEY_AUDIO_IDX = "audio_output_index";
     private static final String KEY_OVERSCAN_GUIDE = "show_overscan_guide";
     private static final String KEY_APK_BADGES = "show_apk_badges";
+    private static final String KEY_COLORFUL_THEME = "colorful_theme";
     private static final String KEY_LANGUAGE = "app_language";
     private static final String KEY_ROOM = "tv_room_key";
     private static final String KEY_ROOM_CUSTOM = "tv_room_custom";
@@ -83,6 +84,14 @@ public final class LauncherPrefs {
 
     public static void setShowApkBadges(Context c, boolean show) {
         get(c).edit().putBoolean(KEY_APK_BADGES, show).apply();
+    }
+
+    public static boolean isColorfulTheme(Context c) {
+        return get(c).getBoolean(KEY_COLORFUL_THEME, false);
+    }
+
+    public static void setColorfulTheme(Context c, boolean colorful) {
+        get(c).edit().putBoolean(KEY_COLORFUL_THEME, colorful).apply();
     }
 
     public static String getLanguage(Context c) {

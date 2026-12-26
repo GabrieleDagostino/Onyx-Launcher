@@ -137,9 +137,24 @@ public final class I18n {
     public static String hintNavigate(Context c) { return pick(c, "Naviga", "Navigate", "Naviguer", "Navegar"); }
     public static String hintOpen(Context c) { return pick(c, "Apri", "Open", "Ouvrir", "Abrir"); }
     public static String hintHoldMenu(Context c) {
-        return pick(c, "Tieni OK", "Hold OK", "Maintenir OK", "Mantén OK");
+        return pick(c, "Hold OK / M", "Hold OK / M", "Maint. OK / M", "Mantén OK / M");
     }
-    public static String hintOptions(Context c) { return pick(c, "Opzioni", "Options", "Options", "Opciones"); }
+    public static String hintOptions(Context c) { return pick(c, "Opzioni app", "App options", "Options app", "Opciones app"); }
+    public static String hintPinUnpin(Context c) {
+        return pick(c, "Aggiungi / Rimuovi da Home", "Pin / Unpin Home", "Épingler / Retirer", "Fijar / Quitar de Inicio");
+    }
+    public static String hintSelect(Context c) { return pick(c, "Seleziona", "Select", "Sélectionner", "Seleccionar"); }
+    public static String hintEdit(Context c) { return pick(c, "Modifica", "Change", "Modifier", "Cambiar"); }
+    public static String openAllAppsBtn(Context c) { return pick(c, "Apri Tutte le app", "Open All Apps", "Ouvrir Toutes les apps", "Abrir Todas las apps"); }
+    public static String activeCount(Context c, int n) {
+        return pick(c,
+                n == 1 ? "1 attiva" : n + " attive",
+                n == 1 ? "1 active" : n + " active",
+                n == 1 ? "1 active" : n + " actives",
+                n == 1 ? "1 activa" : n + " activas");
+    }
+    public static String wifiOn(Context c) { return "Wi-Fi"; }
+    public static String wifiOff(Context c) { return pick(c, "Offline", "Offline", "Hors ligne", "Sin conexión"); }
     public static String hintBackKey(Context c) { return pick(c, "Indietro", "Back", "Retour", "Atrás"); }
     public static String hintReturn(Context c) { return pick(c, "Torna", "Return", "Revenir", "Volver"); }
     public static String hintMove(Context c) { return pick(c, "Sposta", "Move", "Déplacer", "Mover"); }
@@ -161,6 +176,28 @@ public final class I18n {
                 "Menu  Pin / Info    ·    Back  Close",
                 "Menu  Épingler / Infos    ·    Retour  Fermer",
                 "Menú  Fijar / Info    ·    Atrás  Cerrar");
+    }
+    public static String tabApps(Context c) { return pick(c, "App", "Apps", "Apps", "Apps"); }
+    public static String tabHome(Context c) { return pick(c, "Su Home", "On Home", "Sur l'accueil", "En Inicio"); }
+    public static String tabAll(Context c) { return pick(c, "Tutte", "All", "Toutes", "Todas"); }
+    public static String tabSystem(Context c) { return pick(c, "Sistema", "System", "Système", "Sistema"); }
+    public static String allAppsEmptyTitle(Context c) { return pick(c, "Nessuna app in questa sezione", "No apps in this view", "Aucune app dans cette vue", "No hay apps en esta vista"); }
+    public static String allAppsEmptyDesc(Context c) { return pick(c, "Cambia filtro oppure fissa un'app sulla Home con Hold OK.", "Switch filter or pin an app to Home with Hold OK.", "Changez de filtre ou épinglez une app avec Hold OK.", "Cambia el filtro o fija una app en Inicio con Hold OK."); }
+    public static String badgeHome(Context c) { return "HOME"; }
+    public static String badgeApk(Context c) { return "APK"; }
+    public static String inputsActiveGroup(Context c) { return pick(c, "ATTIVE", "ACTIVE", "ACTIVES", "ACTIVAS"); }
+    public static String inputsIdleGroup(Context c) { return pick(c, "NESSUN SEGNALE", "NO SIGNAL", "AUCUN SIGNAL", "SIN SEÑAL"); }
+    public static String settingsSub(Context c) { return pick(c, "Sistema, display e rete", "System, display and network", "Système, affichage et réseau", "Sistema, pantalla y red"); }
+    public static String settingsGroupSystem(Context c) { return pick(c, "SISTEMA", "SYSTEM", "SYSTÈME", "SISTEMA"); }
+    public static String settingsGroupDisplay(Context c) { return pick(c, "DISPLAY E ASPETTO", "DISPLAY & APPEARANCE", "AFFICHAGE ET APPARENCE", "PANTALLA Y APARIENCIA"); }
+    public static String settingsGroupNetwork(Context c) { return pick(c, "RETE E RIPRISTINO", "NETWORK & RESTORE", "RÉSEAU ET RESTAURATION", "RED Y RESTAURACIÓN"); }
+    public static String setColorfulThemeTitle(Context c) { return pick(c, "Tema colorato", "Colorful Theme", "Thème coloré", "Tema colorido"); }
+    public static String setColorfulThemeDesc(Context c) {
+        return pick(c,
+                "Card con gradienti colorati e bagliore ambientale",
+                "Colorful gradient cards with ambient glow",
+                "Cartes dégradées colorées avec halo ambiant",
+                "Tarjetas con degradados de color y brillo ambiental");
     }
 
     // ---- Common Buttons & Dialog Labels ----

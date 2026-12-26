@@ -13,17 +13,21 @@
 
 Captured live on a **Xiaomi TV F2 55" (`AFTANNA0`, Fire OS 7.7.1.8)** and **Xiaomi MiTV-MOOQ1 (Android TV 10)**:
 
-| Home Rail (Custom Vector Cards) | Splash Screen |
+| Home (Default Titanium Theme) | Home (Colorful Theme) |
 | :---: | :---: |
-| ![Home Screen](docs/screenshots/home.png) | ![Splash Screen](docs/screenshots/splash.png) |
+| ![Home Screen](docs/screenshots/home.png) | ![Home Screen — Colorful Theme](docs/screenshots/home-colorful.png) |
 
-| Minimal Setup (Onboarding) | Launcher Settings |
+| Splash Screen | Minimal Setup (Onboarding) |
 | :---: | :---: |
-| ![Minimal Setup](docs/screenshots/setup.png) | ![Launcher Settings](docs/screenshots/settings.png) |
+| ![Splash Screen](docs/screenshots/splash.png) | ![Minimal Setup](docs/screenshots/setup.png) |
 
-| All Apps Drawer | Inputs / HDMI |
+| Launcher Settings | All Apps Drawer (with Filters) |
 | :---: | :---: |
-| ![All Apps](docs/screenshots/all-apps.png) | ![Inputs / HDMI](docs/screenshots/inputs.png) |
+| ![Launcher Settings](docs/screenshots/settings.png) | ![All Apps](docs/screenshots/all-apps.png) |
+
+| Inputs / HDMI |
+| :---: |
+| ![Inputs / HDMI](docs/screenshots/inputs.png) |
 
 ---
 

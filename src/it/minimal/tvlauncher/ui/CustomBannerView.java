@@ -31,6 +31,8 @@ public final class CustomBannerView extends View {
     private final int subtle;
     private final int accent;
     private final String tagline;
+    private boolean colorful;
+    private boolean focusedState;
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -41,13 +43,32 @@ public final class CustomBannerView extends View {
     private int lastW, lastH;
 
     public CustomBannerView(Context c, AppEntry app) {
+        this(c, app, false);
+    }
+
+    public CustomBannerView(Context c, AppEntry app, boolean colorful) {
         super(c);
         this.app = app;
+        this.colorful = colorful;
         Theme t = resolveTheme(app);
         this.bg = t.bg;
         this.subtle = t.subtle;
         this.accent = t.accent;
         this.tagline = t.tagline;
+    }
+
+    public void setColorful(boolean colorful) {
+        if (this.colorful != colorful) {
+            this.colorful = colorful;
+            invalidate();
+        }
+    }
+
+    public void setCardFocused(boolean focused) {
+        if (this.focusedState != focused) {
+            this.focusedState = focused;
+            if (!colorful) invalidate();
+        }
     }
 
     private static final class Theme {
@@ -218,41 +239,56 @@ public final class CustomBannerView extends View {
         c.save();
         c.scale(w / VW, h / VH);
 
-        // 1. Radial Obsidian base gradient
-        paint.setStyle(Paint.Style.FILL);
-        paint.setShader(radialBg);
-        c.drawRect(0f, 0f, VW, VH, paint);
+        if (colorful) {
+            // Classic Colorful Theme (matches user's as-is screenshot)
+            // 1. Radial Obsidian base gradient
+            paint.setStyle(Paint.Style.FILL);
+            paint.setShader(radialBg);
+            c.drawRect(0f, 0f, VW, VH, paint);
 
-        // 2. Subtle top-left diagonal specular sheen
-        paint.setShader(sheenBg);
-        c.drawRect(0f, 0f, VW, VH, paint);
-        paint.setShader(null);
+            // 2. Subtle top-left diagonal specular sheen
+            paint.setShader(sheenBg);
+            c.drawRect(0f, 0f, VW, VH, paint);
+            paint.setShader(null);
 
-        // 3. Signature soft accent circle in top-right corner
-        paint.setColor(TvTokens.withAlpha(accent, 0.085f));
-        c.drawCircle(282f, 24f, 76f, paint);
+            // 3. Signature soft accent circle in top-right corner
+            paint.setColor(TvTokens.withAlpha(accent, 0.085f));
+            c.drawCircle(282f, 24f, 76f, paint);
 
-        // 4. Custom minimalist logo lockup
-        drawEmblem(c, app.packageName, app.title);
+            // 4. Custom minimalist logo lockup
+            drawEmblem(c, app.packageName, app.title);
 
-        // 5. Card footer hairline divider
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(1f);
-        paint.setColor(0x14FFFFFF);
-        c.drawLine(22f, 148f, 298f, 148f, paint);
+            // 5. Card footer hairline divider
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(1f);
+            paint.setColor(0x14FFFFFF);
+            c.drawLine(22f, 148f, 298f, 148f, paint);
 
-        // 6. Card footer uppercase tracked tagline
-        paint.setStyle(Paint.Style.FILL);
-        textPaint.setTypeface(TvTokens.FONT_MEDIUM);
-        textPaint.setTextSize(10.5f);
-        textPaint.setLetterSpacing(0.11f);
-        textPaint.setColor(TvTokens.TEXT_SECONDARY);
-        textPaint.setTextAlign(Paint.Align.LEFT);
-        c.drawText(tagline, 22f, 166.5f, textPaint);
+            // 6. Card footer uppercase tracked tagline
+            paint.setStyle(Paint.Style.FILL);
+            textPaint.setTypeface(TvTokens.FONT_MEDIUM);
+            textPaint.setTextSize(10.5f);
+            textPaint.setLetterSpacing(0.11f);
+            textPaint.setColor(TvTokens.TEXT_SECONDARY);
+            textPaint.setTextAlign(Paint.Align.LEFT);
+            c.drawText(tagline, 22f, 166.5f, textPaint);
 
-        // 7. Card footer accent dot
-        paint.setColor(TvTokens.withAlpha(accent, 0.90f));
-        c.drawCircle(294f, 162.5f, 2.6f, paint);
+            // 7. Card footer accent dot
+            paint.setColor(TvTokens.withAlpha(accent, 0.90f));
+            c.drawCircle(294f, 162.5f, 2.6f, paint);
+        } else {
+            // New Silent Luxury Titanium Default (clean flat matte surface, centered logo)
+            paint.setStyle(Paint.Style.FILL);
+            paint.setShader(null);
+            paint.setColor(focusedState ? TvTokens.SURFACE_2 : TvTokens.SURFACE_1);
+            c.drawRect(0f, 0f, VW, VH, paint);
+
+            // Center emblem vertically in the full 16:9 card
+            c.save();
+            c.translate(0f, 8f);
+            drawEmblem(c, app.packageName, app.title);
+            c.restore();
+        }
 
         c.restore();
     }

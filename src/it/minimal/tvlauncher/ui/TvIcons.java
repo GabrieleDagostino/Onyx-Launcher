@@ -28,6 +28,7 @@ public final class TvIcons {
     public static final int HOME = 17;
     public static final int TRASH = 18;
     public static final int COFFEE = 19;
+    public static final int CHEVRON_LEFT = 20;
 
     private TvIcons() {}
 
@@ -190,6 +191,10 @@ public final class TvIcons {
                 c.drawPath(path, p);
                 c.drawLine(10, 10.5f, 10, 16.5f, p);
                 c.drawLine(14, 10.5f, 14, 16.5f, p);
+                break;
+            case CHEVRON_LEFT:
+                path.moveTo(15, 18); path.lineTo(9, 12); path.lineTo(15, 6);
+                c.drawPath(path, p);
                 break;
             case HOME:
             default:

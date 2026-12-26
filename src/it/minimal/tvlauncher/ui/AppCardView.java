@@ -26,17 +26,25 @@ public final class AppCardView extends LinearLayout {
     public final AppEntry app;
     private final float cornerRadius;
     private final FrameLayout surface;
+    private final CustomBannerView bannerView;
     private final View ringOverlay;
     private final View holdBar;
     private final TextView moveCue;
     private final TextView titleView;
+    private final LinearLayout footerView;
+    private final boolean colorful;
     private boolean focusedState;
     private boolean movingState;
 
     public AppCardView(Context c, AppEntry app, int cardWidthPx, int cardHeightPx, boolean showApkBadge) {
+        this(c, app, cardWidthPx, cardHeightPx, showApkBadge, false);
+    }
+
+    public AppCardView(Context c, AppEntry app, int cardWidthPx, int cardHeightPx, boolean showApkBadge, boolean colorful) {
         super(c);
         this.app = app;
-        this.cornerRadius = TvTokens.dpf(c, 12);
+        this.colorful = colorful;
+        this.cornerRadius = TvTokens.dpf(c, colorful ? 12 : 14);
         setOrientation(VERTICAL);
         setFocusable(false);
         setFocusableInTouchMode(false);
@@ -53,11 +61,12 @@ public final class AppCardView extends LinearLayout {
                 outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), cornerRadius);
             }
         });
-        surface.setElevation(TvTokens.dpf(c, 4));
+        surface.setElevation(colorful ? TvTokens.dpf(c, 4) : 0f);
         surface.setBackgroundColor(TvTokens.SURFACE_1);
 
-        // Custom minimalist vector banner matching focusedCard.js
-        surface.addView(new CustomBannerView(c, app), new FrameLayout.LayoutParams(
+        // Custom minimalist vector banner (flat Titanium default vs colorful gradient)
+        bannerView = new CustomBannerView(c, app, colorful);
+        surface.addView(bannerView, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
         // Optional APK tag for non-Leanback apps (top-right, clean mono pill)
@@ -150,13 +159,13 @@ public final class AppCardView extends LinearLayout {
 
         addView(surface);
 
-        // Clean title footer below card surface (matches .app-card-footer)
-        LinearLayout footer = new LinearLayout(c);
-        footer.setOrientation(HORIZONTAL);
-        footer.setGravity(Gravity.CENTER_VERTICAL);
+        // Clean title footer below card surface (shown in Colorful Theme mode like as-is screenshot)
+        footerView = new LinearLayout(c);
+        footerView.setOrientation(HORIZONTAL);
+        footerView.setGravity(Gravity.CENTER_VERTICAL);
         LayoutParams flp = new LayoutParams(cardWidthPx, LayoutParams.WRAP_CONTENT);
         flp.topMargin = TvTokens.dp(c, 9);
-        footer.setPadding(TvTokens.dp(c, 2), 0, TvTokens.dp(c, 2), 0);
+        footerView.setPadding(TvTokens.dp(c, 2), 0, TvTokens.dp(c, 2), 0);
 
         titleView = new TextView(c);
         titleView.setText(app.title);
@@ -166,9 +175,10 @@ public final class AppCardView extends LinearLayout {
         titleView.setTextColor(TvTokens.TEXT_SECONDARY);
         titleView.setSingleLine(true);
         titleView.setEllipsize(TextUtils.TruncateAt.END);
-        footer.addView(titleView, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+        footerView.addView(titleView, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+        footerView.setVisibility(colorful ? VISIBLE : GONE);
 
-        addView(footer, flp);
+        addView(footerView, flp);
     }
 
     public void setHolding(boolean holding) {
@@ -191,11 +201,12 @@ public final class AppCardView extends LinearLayout {
 
         moveCue.setVisibility(moving ? VISIBLE : GONE);
         titleView.setTextColor(focused || moving ? TvTokens.TEXT_PRIMARY : TvTokens.TEXT_SECONDARY);
+        bannerView.setCardFocused(focused || moving);
         ringOverlay.invalidate();
 
-        float targetScale = moving ? 1.07f : (focused ? 1.06f : 1f);
-        float targetY = moving ? -TvTokens.dpf(c, 5) : (focused ? -TvTokens.dpf(c, 2) : 0f);
-        float targetZ = focused || moving ? TvTokens.dpf(c, 18) : TvTokens.dpf(c, 4);
+        float targetScale = moving ? 1.055f : (focused ? (colorful ? 1.06f : 1.028f) : 1f);
+        float targetY = moving ? -TvTokens.dpf(c, 4) : (focused ? (colorful ? -TvTokens.dpf(c, 2) : 0f) : 0f);
+        float targetZ = (colorful && (focused || moving)) ? TvTokens.dpf(c, 18) : (colorful ? TvTokens.dpf(c, 4) : 0f);
 
         animate().cancel();
         animate()

@@ -102,11 +102,12 @@ public class LauncherActivity extends Activity {
     private View overscanGuide;
     private View nightDimmer;
     private View wifiDot;
-    private TextView greetingView;
+    private View wifiIconView;
+    private TextView wifiTextView;
     private TextView contextLabelView;
     private TextView clockView;
     private TextView dateView;
-    private LinearLayout profileBtn;
+    private LinearLayout brandHeaderGroup;
     private TextView profLabelView;
     private TextView readoutBadgeView;
     private TextView readoutCategoryView;
@@ -254,8 +255,9 @@ public class LauncherActivity extends Activity {
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(TvTokens.BG_CANVAS);
 
-        // Dual-layer ambient radial light + vignette
+        // Dual-layer ambient radial light + vignette (glow enabled only when Colorful Theme is ON)
         backdrop = new AmbientBackdropView(this);
+        backdrop.setGlowEnabled(LauncherPrefs.isColorfulTheme(this));
         root.addView(backdrop, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
@@ -320,6 +322,9 @@ public class LauncherActivity extends Activity {
                 originPlane = Plane.ALL_APPS_MODAL;
                 openContextMenu();
             }
+            @Override public void onCloseRequested() {
+                closeAllAppsDrawer();
+            }
         });
         root.addView(allAppsOverlay, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -360,16 +365,79 @@ public class LauncherActivity extends Activity {
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setClipChildren(false);
 
-        // TOP-LEFT WIDGET: new status pill with dot + Wi-Fi icon + hairline divider + "Buonasera | Preferiti"
-        LinearLayout statusPill = new LinearLayout(this);
-        statusPill.setOrientation(LinearLayout.HORIZONTAL);
-        statusPill.setGravity(Gravity.CENTER_VERTICAL);
-        statusPill.setPadding(TvTokens.dp(this, 16), 0, TvTokens.dp(this, 18), 0);
-        GradientDrawable spBg = new GradientDrawable();
-        spBg.setColor(TvTokens.SURFACE_1);
-        spBg.setCornerRadius(TvTokens.dpf(this, 999));
-        spBg.setStroke(TvTokens.dp(this, 1), TvTokens.BORDER_HAIRLINE);
-        statusPill.setBackground(spBg);
+        // TOP-LEFT: O x brand mark | Room · Section (clickable to open Settings)
+        brandHeaderGroup = new LinearLayout(this);
+        brandHeaderGroup.setOrientation(LinearLayout.HORIZONTAL);
+        brandHeaderGroup.setGravity(Gravity.CENTER_VERTICAL);
+        brandHeaderGroup.setPadding(TvTokens.dp(this, 8), TvTokens.dp(this, 6), TvTokens.dp(this, 14), TvTokens.dp(this, 6));
+        GradientDrawable bhBg = new GradientDrawable();
+        bhBg.setColor(0x00000000);
+        bhBg.setCornerRadius(TvTokens.dpf(this, 10));
+        bhBg.setStroke(TvTokens.dp(this, 1), 0x00000000);
+        brandHeaderGroup.setBackground(bhBg);
+
+        ImageView brandMark = new ImageView(this);
+        brandMark.setImageResource(R.drawable.ic_launcher_foreground);
+        brandMark.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        LinearLayout.LayoutParams bmLp = new LinearLayout.LayoutParams(TvTokens.dp(this, 42), TvTokens.dp(this, 26));
+        bmLp.rightMargin = TvTokens.dp(this, 14);
+        brandHeaderGroup.addView(brandMark, bmLp);
+
+        View divider = new View(this);
+        divider.setBackgroundColor(TvTokens.DIVIDER_MARK);
+        LinearLayout.LayoutParams divLp = new LinearLayout.LayoutParams(TvTokens.dp(this, 1), TvTokens.dp(this, 20));
+        divLp.rightMargin = TvTokens.dp(this, 14);
+        brandHeaderGroup.addView(divider, divLp);
+
+        profLabelView = new TextView(this);
+        profLabelView.setText(I18n.currentRoomDisplay(this));
+        profLabelView.setTextColor(TvTokens.TEXT_PRIMARY);
+        profLabelView.setTypeface(TvTokens.FONT_DISPLAY_SEMI);
+        profLabelView.setTextSize(15.5f);
+        profLabelView.setIncludeFontPadding(false);
+        brandHeaderGroup.addView(profLabelView);
+
+        TextView sep = new TextView(this);
+        sep.setText("·");
+        sep.setTextColor(TvTokens.TEXT_TERTIARY);
+        sep.setTextSize(16f);
+        sep.setPadding(TvTokens.dp(this, 10), 0, TvTokens.dp(this, 10), 0);
+        brandHeaderGroup.addView(sep);
+
+        contextLabelView = new TextView(this);
+        contextLabelView.setText(I18n.ctxFavorites(this));
+        contextLabelView.setTextColor(TvTokens.TEXT_SECONDARY);
+        contextLabelView.setTypeface(TvTokens.FONT_REGULAR);
+        contextLabelView.setTextSize(15.5f);
+        contextLabelView.setIncludeFontPadding(false);
+        brandHeaderGroup.addView(contextLabelView);
+
+        brandHeaderGroup.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                updateFocus(Plane.HEADER, 0);
+                openQuickSettingsSheet();
+            }
+        });
+        header.addView(brandHeaderGroup, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        // Spacer
+        header.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
+
+        // TOP-RIGHT: Wi-Fi icon + dot + mono status | stacked mono Clock/Date
+        LinearLayout rightGroup = new LinearLayout(this);
+        rightGroup.setOrientation(LinearLayout.HORIZONTAL);
+        rightGroup.setGravity(Gravity.CENTER_VERTICAL);
+        rightGroup.setClipChildren(false);
+
+        LinearLayout wifiBlock = new LinearLayout(this);
+        wifiBlock.setOrientation(LinearLayout.HORIZONTAL);
+        wifiBlock.setGravity(Gravity.CENTER_VERTICAL);
+
+        wifiIconView = TvIcons.iconView(this, TvIcons.WIFI, TvTokens.TEXT_SECONDARY, 17);
+        LinearLayout.LayoutParams wilp = (LinearLayout.LayoutParams) wifiIconView.getLayoutParams();
+        wilp.rightMargin = TvTokens.dp(this, 8);
+        wifiBlock.addView(wifiIconView, wilp);
 
         wifiDot = new View(this);
         GradientDrawable wdbg = new GradientDrawable();
@@ -377,53 +445,25 @@ public class LauncherActivity extends Activity {
         wdbg.setColor(TvTokens.STATUS_OK);
         wifiDot.setBackground(wdbg);
         LinearLayout.LayoutParams wdlp = new LinearLayout.LayoutParams(TvTokens.dp(this, 7), TvTokens.dp(this, 7));
-        wdlp.rightMargin = TvTokens.dp(this, 10);
-        statusPill.addView(wifiDot, wdlp);
+        wdlp.rightMargin = TvTokens.dp(this, 7);
+        wifiBlock.addView(wifiDot, wdlp);
 
-        View wifiIcon = TvIcons.iconView(this, TvIcons.WIFI, TvTokens.TEXT_SECONDARY, 16);
-        LinearLayout.LayoutParams wilp = (LinearLayout.LayoutParams) wifiIcon.getLayoutParams();
-        wilp.rightMargin = TvTokens.dp(this, 12);
-        statusPill.addView(wifiIcon, wilp);
+        wifiTextView = new TextView(this);
+        wifiTextView.setText(I18n.wifiOn(this));
+        wifiTextView.setTextColor(TvTokens.TEXT_SECONDARY);
+        wifiTextView.setTypeface(TvTokens.FONT_MONO);
+        wifiTextView.setTextSize(12.5f);
+        wifiTextView.setIncludeFontPadding(false);
+        wifiBlock.addView(wifiTextView);
 
-        View divider = new View(this);
-        divider.setBackgroundColor(TvTokens.BORDER_SUBTLE);
-        LinearLayout.LayoutParams divLp = new LinearLayout.LayoutParams(TvTokens.dp(this, 1), TvTokens.dp(this, 14));
-        divLp.rightMargin = TvTokens.dp(this, 12);
-        statusPill.addView(divider, divLp);
-
-        greetingView = new TextView(this);
-        greetingView.setTextColor(TvTokens.TEXT_PRIMARY);
-        greetingView.setTypeface(TvTokens.FONT_MEDIUM);
-        greetingView.setTextSize(13.5f);
-        greetingView.setIncludeFontPadding(false);
-        statusPill.addView(greetingView);
+        rightGroup.addView(wifiBlock);
 
         View divider2 = new View(this);
-        divider2.setBackgroundColor(TvTokens.BORDER_SUBTLE);
-        LinearLayout.LayoutParams div2Lp = new LinearLayout.LayoutParams(TvTokens.dp(this, 1), TvTokens.dp(this, 14));
-        div2Lp.leftMargin = TvTokens.dp(this, 12);
-        div2Lp.rightMargin = TvTokens.dp(this, 12);
-        statusPill.addView(divider2, div2Lp);
-
-        contextLabelView = new TextView(this);
-        contextLabelView.setText(I18n.ctxFavorites(this));
-        contextLabelView.setTextColor(TvTokens.TEXT_SECONDARY);
-        contextLabelView.setTypeface(TvTokens.FONT_REGULAR);
-        contextLabelView.setTextSize(13.5f);
-        contextLabelView.setIncludeFontPadding(false);
-        statusPill.addView(contextLabelView);
-
-        header.addView(statusPill, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, TvTokens.dp(this, 42)));
-
-        // Spacer
-        header.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
-
-        // TOP-RIGHT WIDGET (exact new design): stacked Clock/Date block + OX Profile/Settings Pill
-        LinearLayout rightGroup = new LinearLayout(this);
-        rightGroup.setOrientation(LinearLayout.HORIZONTAL);
-        rightGroup.setGravity(Gravity.CENTER_VERTICAL);
-        rightGroup.setClipChildren(false);
+        divider2.setBackgroundColor(TvTokens.DIVIDER_MARK);
+        LinearLayout.LayoutParams div2Lp = new LinearLayout.LayoutParams(TvTokens.dp(this, 1), TvTokens.dp(this, 24));
+        div2Lp.leftMargin = TvTokens.dp(this, 18);
+        div2Lp.rightMargin = TvTokens.dp(this, 18);
+        rightGroup.addView(divider2, div2Lp);
 
         LinearLayout clockBlock = new LinearLayout(this);
         clockBlock.setOrientation(LinearLayout.VERTICAL);
@@ -431,79 +471,29 @@ public class LauncherActivity extends Activity {
 
         clockView = new TextView(this);
         clockView.setTextColor(TvTokens.TEXT_PRIMARY);
-        clockView.setTypeface(TvTokens.FONT_DISPLAY_MED);
-        clockView.setTextSize(25);
+        clockView.setTypeface(TvTokens.FONT_MONO_SEMI);
+        clockView.setTextSize(24f);
         clockView.setSingleLine(true);
         clockView.setGravity(Gravity.END);
-        clockView.setMinWidth(TvTokens.dp(this, 96));
+        clockView.setMinWidth(TvTokens.dp(this, 92));
         clockView.setLetterSpacing(0f);
         clockView.setFontFeatureSettings("tnum");
         clockView.setIncludeFontPadding(false);
-        clockView.setPadding(TvTokens.dp(this, 6), 0, 0, 0);
         clockBlock.addView(clockView, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         dateView = new TextView(this);
         dateView.setTextColor(TvTokens.TEXT_SECONDARY);
-        dateView.setTypeface(TvTokens.FONT_MEDIUM);
+        dateView.setTypeface(TvTokens.FONT_MONO);
         dateView.setTextSize(11.5f);
+        dateView.setFontFeatureSettings("tnum");
         dateView.setIncludeFontPadding(false);
         LinearLayout.LayoutParams dtlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         dtlp.topMargin = TvTokens.dp(this, 3);
         clockBlock.addView(dateView, dtlp);
 
-        LinearLayout.LayoutParams cblp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        cblp.rightMargin = TvTokens.dp(this, 20);
-        rightGroup.addView(clockBlock, cblp);
-
-        // Profile / Settings Trigger Pill
-        profileBtn = new LinearLayout(this);
-        profileBtn.setFocusable(false);
-        profileBtn.setFocusableInTouchMode(false);
-        profileBtn.setOrientation(LinearLayout.HORIZONTAL);
-        profileBtn.setGravity(Gravity.CENTER_VERTICAL);
-        profileBtn.setPadding(TvTokens.dp(this, 10), 0, TvTokens.dp(this, 14), 0);
-        GradientDrawable pbBg = new GradientDrawable();
-        pbBg.setColor(TvTokens.SURFACE_1);
-        pbBg.setCornerRadius(TvTokens.dpf(this, 999));
-        pbBg.setStroke(TvTokens.dp(this, 1), TvTokens.BORDER_HAIRLINE);
-        profileBtn.setBackground(pbBg);
-
-        android.widget.ImageView avatar = new android.widget.ImageView(this);
-        avatar.setImageResource(R.drawable.ic_launcher_foreground);
-        avatar.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
-        GradientDrawable avBg = new GradientDrawable();
-        avBg.setShape(GradientDrawable.OVAL);
-        avBg.setColor(TvTokens.BG_CANVAS);
-        avBg.setStroke(TvTokens.dp(this, 1), TvTokens.BORDER_SUBTLE);
-        avatar.setBackground(avBg);
-        avatar.setClipToOutline(true);
-        LinearLayout.LayoutParams avLp = new LinearLayout.LayoutParams(TvTokens.dp(this, 26), TvTokens.dp(this, 26));
-        avLp.rightMargin = TvTokens.dp(this, 9);
-        profileBtn.addView(avatar, avLp);
-
-        profLabelView = new TextView(this);
-        profLabelView.setText(I18n.currentRoomDisplay(this));
-        profLabelView.setTypeface(TvTokens.FONT_MEDIUM);
-        profLabelView.setTextSize(13f);
-        profLabelView.setTextColor(TvTokens.TEXT_PRIMARY);
-        LinearLayout.LayoutParams pllp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        pllp.rightMargin = TvTokens.dp(this, 9);
-        profileBtn.addView(profLabelView, pllp);
-
-        profileBtn.addView(TvIcons.iconView(this, TvIcons.SLIDERS, TvTokens.TEXT_SECONDARY, 15));
-        profileBtn.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                updateFocus(Plane.HEADER, 0);
-                openQuickSettingsSheet();
-            }
-        });
-        rightGroup.addView(profileBtn, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, TvTokens.dp(this, 42)));
-
+        rightGroup.addView(clockBlock);
         header.addView(rightGroup);
         return header;
     }
@@ -522,23 +512,51 @@ public class LauncherActivity extends Activity {
         LinearLayout identity = new LinearLayout(this);
         identity.setOrientation(LinearLayout.VERTICAL);
 
-        // Eyebrow intentionally hidden per design feedback (clean title + short description only)
-        readoutBadgeView = new TextView(this);
-        readoutCategoryView = new TextView(this);
+        // Hero Eyebrow Row (uppercase mono category + optional APK badge)
+        LinearLayout eyebrowRow = new LinearLayout(this);
+        eyebrowRow.setOrientation(LinearLayout.HORIZONTAL);
+        eyebrowRow.setGravity(Gravity.CENTER_VERTICAL);
 
-        // Hero Display Title (Manrope SemiBold) + Move Pill
+        readoutCategoryView = new TextView(this);
+        readoutCategoryView.setTextColor(TvTokens.TEXT_TERTIARY);
+        readoutCategoryView.setTypeface(TvTokens.FONT_MONO_MED);
+        readoutCategoryView.setTextSize(11.5f);
+        readoutCategoryView.setLetterSpacing(0.08f);
+        readoutCategoryView.setAllCaps(true);
+        eyebrowRow.addView(readoutCategoryView);
+
+        readoutBadgeView = new TextView(this);
+        readoutBadgeView.setText(I18n.badgeApk(this));
+        readoutBadgeView.setTextColor(TvTokens.TEXT_SECONDARY);
+        readoutBadgeView.setTypeface(TvTokens.FONT_MONO_MED);
+        readoutBadgeView.setTextSize(10f);
+        readoutBadgeView.setLetterSpacing(0.05f);
+        GradientDrawable rbBg = new GradientDrawable();
+        rbBg.setColor(TvTokens.SURFACE_2);
+        rbBg.setCornerRadius(TvTokens.dpf(this, 5));
+        rbBg.setStroke(TvTokens.dp(this, 1), TvTokens.BORDER_STRONG);
+        readoutBadgeView.setBackground(rbBg);
+        readoutBadgeView.setPadding(TvTokens.dp(this, 7), TvTokens.dp(this, 1), TvTokens.dp(this, 7), TvTokens.dp(this, 1));
+        readoutBadgeView.setVisibility(View.GONE);
+        LinearLayout.LayoutParams rblp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        rblp.leftMargin = TvTokens.dp(this, 10);
+        eyebrowRow.addView(readoutBadgeView, rblp);
+        identity.addView(eyebrowRow);
+
+        // Hero Display Title (Manrope Bold) + Move Pill
         LinearLayout titleRow = new LinearLayout(this);
         titleRow.setOrientation(LinearLayout.HORIZONTAL);
         titleRow.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams trlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        trlp.topMargin = TvTokens.dp(this, 6);
+        trlp.topMargin = TvTokens.dp(this, 4);
 
         focusedTitleView = new TextView(this);
         focusedTitleView.setTextColor(TvTokens.TEXT_PRIMARY);
-        focusedTitleView.setTypeface(TvTokens.FONT_DISPLAY_SEMI);
+        focusedTitleView.setTypeface(TvTokens.FONT_DISPLAY_BOLD);
         focusedTitleView.setTextSize(38);
-        focusedTitleView.setLetterSpacing(-0.032f);
+        focusedTitleView.setLetterSpacing(-0.025f);
         focusedTitleView.setIncludeFontPadding(false);
         focusedTitleView.setSingleLine(true);
         titleRow.addView(focusedTitleView);
@@ -647,7 +665,7 @@ public class LauncherActivity extends Activity {
         row.addView(inputsPill, p1);
         utilityPills.add(inputsPill);
 
-        settingsPill = new UtilityPillView(this, TvIcons.SLIDERS, I18n.utilSettings(this), null);
+        settingsPill = new UtilityPillView(this, TvIcons.SLIDERS, I18n.utilSettings(this), I18n.currentRoomDisplay(this));
         settingsPill.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 updateFocus(Plane.UTILITY_ROW, 2);
@@ -717,22 +735,22 @@ public class LauncherActivity extends Activity {
 
         TextView b = new TextView(this);
         b.setText(badge);
-        b.setTextColor(TvTokens.TEXT_SECONDARY);
+        b.setTextColor(TvTokens.TEXT_PRIMARY);
         b.setTypeface(TvTokens.FONT_MONO_MED);
         b.setTextSize(10f);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(TvTokens.SURFACE_2);
-        bg.setCornerRadius(TvTokens.dpf(this, 5));
-        bg.setStroke(TvTokens.dp(this, 1), TvTokens.BORDER_SUBTLE);
+        bg.setColor(TvTokens.SURFACE_1);
+        bg.setCornerRadius(TvTokens.dpf(this, 6));
+        bg.setStroke(TvTokens.dp(this, 1), TvTokens.BORDER_STRONG);
         b.setBackground(bg);
-        b.setPadding(TvTokens.dp(this, 7), TvTokens.dp(this, 2), TvTokens.dp(this, 7), TvTokens.dp(this, 2));
+        b.setPadding(TvTokens.dp(this, 8), TvTokens.dp(this, 2), TvTokens.dp(this, 8), TvTokens.dp(this, 2));
         item.addView(b);
 
         TextView l = new TextView(this);
         l.setText(label);
-        l.setTextColor(TvTokens.TEXT_TERTIARY);
+        l.setTextColor(TvTokens.TEXT_SECONDARY);
         l.setTypeface(TvTokens.FONT_REGULAR);
-        l.setTextSize(11.5f);
+        l.setTextSize(12f);
         LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         llp.leftMargin = TvTokens.dp(this, 7);
@@ -788,6 +806,8 @@ public class LauncherActivity extends Activity {
         railCards.clear();
         List<AppEntry> pinned = getPinnedEntries();
         boolean showApkBadges = LauncherPrefs.isShowApkBadges(this);
+        boolean colorfulTheme = LauncherPrefs.isColorfulTheme(this);
+        if (backdrop != null) backdrop.setGlowEnabled(colorfulTheme);
 
         if (pinned.isEmpty()) {
             TextView empty = new TextView(this);
@@ -809,7 +829,7 @@ public class LauncherActivity extends Activity {
         for (int i = 0; i < pinned.size(); i++) {
             final AppEntry app = pinned.get(i);
             final int idx = i;
-            AppCardView card = new AppCardView(this, app, cardWidthPx, cardHeightPx, showApkBadges);
+            AppCardView card = new AppCardView(this, app, cardWidthPx, cardHeightPx, showApkBadges, colorfulTheme);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     cardWidthPx, LinearLayout.LayoutParams.WRAP_CONTENT);
             if (i < pinned.size() - 1) lp.rightMargin = railGapPx;
@@ -859,7 +879,10 @@ public class LauncherActivity extends Activity {
         settingsPill.setLabel(I18n.utilSettings(this));
         quickInfoPill.setLabel(I18n.utilAppInfo(this));
         movePillView.setText(I18n.moveBadge(this));
-        if (profLabelView != null) profLabelView.setText(I18n.currentRoomDisplay(this));
+        String room = I18n.currentRoomDisplay(this);
+        if (profLabelView != null) profLabelView.setText(room);
+        if (settingsPill != null) settingsPill.setMeta(room);
+        updateInputsPillMeta();
         rebuildFooterHints();
         updateClockAndStatus();
         reloadApps();
@@ -873,11 +896,6 @@ public class LauncherActivity extends Activity {
 
     private void updateClockAndStatus() {
         Calendar cal = Calendar.getInstance();
-        int hour = cal.get(Calendar.HOUR_OF_DAY);
-        String greeting = hour < 12 ? I18n.greetingMorning(this)
-                : (hour < 18 ? I18n.greetingAfternoon(this) : I18n.greetingEvening(this));
-        greetingView.setText(greeting);
-
         Locale loc = I18n.locale(this);
         SimpleDateFormat timeFmt = new SimpleDateFormat("HH:mm", Locale.getDefault());
         SimpleDateFormat dateFmt = new SimpleDateFormat("EEE, d MMM", loc);
@@ -887,13 +905,23 @@ public class LauncherActivity extends Activity {
         dateView.setText(ds);
 
         String net = PlatformDetector.getNetworkSummary(this);
+        boolean online = net != null;
         GradientDrawable wdbg = (GradientDrawable) wifiDot.getBackground();
-        wdbg.setColor(net != null ? TvTokens.STATUS_OK : TvTokens.STATUS_WARN);
+        wdbg.setColor(online ? TvTokens.STATUS_OK : TvTokens.STATUS_WARN);
+        if (wifiTextView != null) {
+            wifiTextView.setText(online ? I18n.wifiOn(this) : I18n.wifiOff(this));
+            wifiTextView.setTextColor(online ? TvTokens.TEXT_SECONDARY : TvTokens.STATUS_WARN);
+        }
     }
 
     private void updateInputsPillMeta() {
-        // Keep the Inputs pill balanced and uncluttered; full input names live inside the Inputs sheet
-        inputsPill.setMeta(null);
+        int connected = 0;
+        for (TvInputsHelper.InputItem in : hdmiInputs) {
+            if (in.connected) connected++;
+        }
+        if (inputsPill != null) {
+            inputsPill.setMeta(connected > 0 ? I18n.activeCount(this, connected) : null);
+        }
     }
 
     private void applyVisualPrefs() {
@@ -912,18 +940,14 @@ public class LauncherActivity extends Activity {
     private void updateFocus(Plane target, int index) {
         currentPlane = target;
 
-        // Profile / Settings pill focus state (matched with UtilityPillView)
+        // Header brand/room focus state
         boolean headerFocused = target == Plane.HEADER;
-        GradientDrawable pbg = (GradientDrawable) profileBtn.getBackground();
-        pbg.setColor(headerFocused ? TvTokens.SURFACE_2 : TvTokens.SURFACE_1);
-        pbg.setStroke(TvTokens.dp(this, headerFocused ? 1.5f : 1f),
-                headerFocused ? TvTokens.FOCUS_RING : TvTokens.BORDER_HAIRLINE);
-        profileBtn.animate().scaleX(headerFocused ? 1.035f : 1f).scaleY(headerFocused ? 1.035f : 1f)
-                .translationY(headerFocused ? -TvTokens.dpf(this, 1) : 0f)
-                .setDuration(headerFocused ? TvTokens.DURATION_FOCUS : TvTokens.DURATION_EXIT)
-                .setInterpolator(headerFocused ? TvTokens.EASE_TV : TvTokens.EASE_EXIT)
-                .start();
-        profileBtn.setElevation(headerFocused ? TvTokens.dpf(this, 10) : 0f);
+        if (brandHeaderGroup != null) {
+            GradientDrawable bhbg = (GradientDrawable) brandHeaderGroup.getBackground();
+            bhbg.setColor(headerFocused ? TvTokens.SURFACE_2 : 0x00000000);
+            bhbg.setStroke(TvTokens.dp(this, headerFocused ? 1.5f : 1f),
+                    headerFocused ? TvTokens.FOCUS_RING : 0x00000000);
+        }
 
         for (int i = 0; i < utilityPills.size(); i++) {
             utilityPills.get(i).setPillFocused(target == Plane.UTILITY_ROW && i == index);
@@ -932,8 +956,8 @@ public class LauncherActivity extends Activity {
         if (target == Plane.HERO_RAIL) {
             List<AppEntry> pinned = getPinnedEntries();
             if (pinned.isEmpty()) {
-                readoutBadgeView.setText("HOME SHELF");
-                readoutCategoryView.setText("");
+                readoutBadgeView.setVisibility(View.GONE);
+                readoutCategoryView.setText("HOME SHELF");
                 focusedTitleView.setText(I18n.favoritesEmpty(this));
                 focusedMetaView.setText(I18n.favoritesEmptyHint(this));
                 positionView.setText("00 / 00");
@@ -947,8 +971,9 @@ public class LauncherActivity extends Activity {
                 railCards.get(i).setCardState(i == heroIndex, isMoving && i == heroIndex);
             }
             AppEntry app = pinned.get(heroIndex);
-            readoutBadgeView.setText(app.banner != null ? "LEANBACK TV" : "SIDELOADED APK");
-            readoutCategoryView.setText(app.category);
+            readoutCategoryView.setText(app.category != null ? app.category.toUpperCase() : "TV APP");
+            boolean showApk = app.banner == null && LauncherPrefs.isShowApkBadges(this);
+            readoutBadgeView.setVisibility(showApk ? View.VISIBLE : View.GONE);
             focusedTitleView.setText(app.title);
             focusedMetaView.setText(isMoving ? I18n.moveHint(this) : app.meta);
             movePillView.setVisibility(isMoving ? View.VISIBLE : View.GONE);
@@ -1138,15 +1163,25 @@ public class LauncherActivity extends Activity {
         originPlane = currentPlane;
         hdmiInputs = TvInputsHelper.loadInputs(this);
         String activeId = LauncherPrefs.getActiveInputId(this);
+
+        // Sort into Active / Connected first, then Idle / No Signal
+        List<TvInputsHelper.InputItem> activeList = new ArrayList<TvInputsHelper.InputItem>();
+        List<TvInputsHelper.InputItem> idleList = new ArrayList<TvInputsHelper.InputItem>();
+        for (TvInputsHelper.InputItem in : hdmiInputs) {
+            if (in.connected || in.id.equals(activeId)) activeList.add(in);
+            else idleList.add(in);
+        }
+
         int activeIdx = 0;
         List<SheetDialog.Option> opts = new ArrayList<SheetDialog.Option>();
-        for (int i = 0; i < hdmiInputs.size(); i++) {
-            final TvInputsHelper.InputItem in = hdmiInputs.get(i);
+        for (int i = 0; i < activeList.size(); i++) {
+            final TvInputsHelper.InputItem in = activeList.get(i);
             boolean active = in.id.equals(activeId);
-            if (active) activeIdx = i;
-            opts.add(new SheetDialog.Option(in.id, TvIcons.HDMI, in.label, in.detail,
-                    active ? I18n.inputActive(this) : (in.connected ? I18n.inputReady(this) : I18n.inputIdle(this)),
-                    in.connected ? TvTokens.STATUS_OK : TvTokens.TEXT_TERTIARY,
+            if (active) activeIdx = opts.size();
+            String section = i == 0 ? I18n.inputsActiveGroup(this) : null;
+            opts.add(new SheetDialog.Option(in.id, section, TvIcons.HDMI, in.label, in.detail,
+                    active ? I18n.inputActive(this) : I18n.inputReady(this),
+                    TvTokens.STATUS_OK, false, false, false,
                     new Runnable() {
                         @Override public void run() {
                             LauncherPrefs.setActiveInputId(LauncherActivity.this, in.id);
@@ -1161,8 +1196,30 @@ public class LauncherActivity extends Activity {
                         }
                     }));
         }
+        for (int i = 0; i < idleList.size(); i++) {
+            final TvInputsHelper.InputItem in = idleList.get(i);
+            String section = i == 0 ? I18n.inputsIdleGroup(this) : null;
+            opts.add(new SheetDialog.Option(in.id, section, TvIcons.HDMI, in.label, in.detail,
+                    I18n.inputIdle(this),
+                    TvTokens.TEXT_TERTIARY, false, false, false,
+                    new Runnable() {
+                        @Override public void run() {
+                            LauncherPrefs.setActiveInputId(LauncherActivity.this, in.id);
+                            updateInputsPillMeta();
+                            sheetDialog.hide();
+                            restoreOriginFocus();
+                            if (TvInputsHelper.switchToInput(LauncherActivity.this, in)) {
+                                toast.show(in.label);
+                            } else {
+                                toast.show(I18n.toastCantOpen(LauncherActivity.this, in.label));
+                            }
+                        }
+                    }));
+        }
+
         currentPlane = Plane.INPUTS_MODAL;
-        sheetDialog.show(null, I18n.utilInputs(this), I18n.inputsSubtitle(this), null, opts, activeIdx, 520, I18n.btnDone(this));
+        sheetDialog.showSideSheet(I18n.utilInputs(this), I18n.inputsSubtitle(this),
+                opts, activeIdx, 540, I18n.hintSelect(this));
     }
 
     private void openQuickSettingsSheet() {
@@ -1173,6 +1230,7 @@ public class LauncherActivity extends Activity {
 
     private void renderQuickSettingsSheet(final int focusIdx) {
         String net = PlatformDetector.getNetworkSummary(this);
+        boolean colorfulTheme = LauncherPrefs.isColorfulTheme(this);
         boolean dimmed = LauncherPrefs.isDimmed(this);
         boolean overscan = LauncherPrefs.isShowOverscanGuide(this);
         boolean apkBadges = LauncherPrefs.isShowApkBadges(this);
@@ -1183,7 +1241,9 @@ public class LauncherActivity extends Activity {
 
         final String lang = I18n.getLang(this);
         List<SheetDialog.Option> opts = new ArrayList<SheetDialog.Option>();
-        opts.add(new SheetDialog.Option("setup", TvIcons.SHIELD,
+
+        // Group 1: SISTEMA
+        opts.add(new SheetDialog.Option("setup", I18n.settingsGroupSystem(this), TvIcons.SHIELD,
                 I18n.setHomeTitle(this),
                 fireOs ? I18n.setHomeDescFire(this) : I18n.setHomeDescAtv(this),
                 hookBadge, healthy ? TvTokens.STATUS_OK : TvTokens.STATUS_WARN, false, false, false,
@@ -1194,9 +1254,9 @@ public class LauncherActivity extends Activity {
                         startActivity(new Intent(LauncherActivity.this, SetupActivity.class));
                     }
                 }));
-        opts.add(new SheetDialog.Option("language", TvIcons.INFO,
+        opts.add(new SheetDialog.Option("language", null, TvIcons.INFO,
                 I18n.setLangTitle(this),
-                null,
+                I18n.setLangDesc(this),
                 I18n.langDisplayName(lang), 0, false, false, false,
                 new Runnable() {
                     @Override public void run() {
@@ -1205,9 +1265,9 @@ public class LauncherActivity extends Activity {
                         applyLanguageLive();
                     }
                 }));
-        opts.add(new SheetDialog.Option("room", TvIcons.HOME,
+        opts.add(new SheetDialog.Option("room", null, TvIcons.HOME,
                 I18n.setRoomTitle(this),
-                null,
+                I18n.setRoomDesc(this),
                 I18n.currentRoomDisplay(this), 0,
                 false, false, false,
                 new Runnable() {
@@ -1215,7 +1275,28 @@ public class LauncherActivity extends Activity {
                         openRoomPickerSheet();
                     }
                 }));
-        opts.add(new SheetDialog.Option("overscan", TvIcons.SLIDERS,
+
+        // Group 2: DISPLAY E ASPETTO
+        final int colorfulIdx = opts.size();
+        opts.add(new SheetDialog.Option("colorfulTheme", I18n.settingsGroupDisplay(this), TvIcons.SUN,
+                I18n.setColorfulThemeTitle(this),
+                I18n.setColorfulThemeDesc(this),
+                null, 0, true, colorfulTheme, false,
+                new Runnable() {
+                    @Override public void run() {
+                        boolean next = !LauncherPrefs.isColorfulTheme(LauncherActivity.this);
+                        LauncherPrefs.setColorfulTheme(LauncherActivity.this, next);
+                        backdrop.setGlowEnabled(next);
+                        renderHeroRail();
+                        if (!getPinnedEntries().isEmpty()) {
+                            backdrop.setAccentColor(getPinnedEntries().get(
+                                    Math.max(0, Math.min(heroIndex, getPinnedEntries().size() - 1))).accentColor);
+                        }
+                        renderQuickSettingsSheet(colorfulIdx);
+                    }
+                }));
+        final int overscanIdx = opts.size();
+        opts.add(new SheetDialog.Option("overscan", null, TvIcons.SLIDERS,
                 I18n.setOverscanTitle(this),
                 I18n.setOverscanDesc(this),
                 null, 0, true, overscan, false,
@@ -1224,10 +1305,11 @@ public class LauncherActivity extends Activity {
                         boolean next = !LauncherPrefs.isShowOverscanGuide(LauncherActivity.this);
                         LauncherPrefs.setShowOverscanGuide(LauncherActivity.this, next);
                         applyVisualPrefs();
-                        renderQuickSettingsSheet(3);
+                        renderQuickSettingsSheet(overscanIdx);
                     }
                 }));
-        opts.add(new SheetDialog.Option("apkBadges", TvIcons.GRID,
+        final int apkIdx = opts.size();
+        opts.add(new SheetDialog.Option("apkBadges", null, TvIcons.GRID,
                 I18n.setApkTitle(this),
                 I18n.setApkDesc(this),
                 null, 0, true, apkBadges, false,
@@ -1236,10 +1318,11 @@ public class LauncherActivity extends Activity {
                         boolean next = !LauncherPrefs.isShowApkBadges(LauncherActivity.this);
                         LauncherPrefs.setShowApkBadges(LauncherActivity.this, next);
                         renderHeroRail();
-                        renderQuickSettingsSheet(4);
+                        renderQuickSettingsSheet(apkIdx);
                     }
                 }));
-        opts.add(new SheetDialog.Option("dimmer", TvIcons.MOON,
+        final int dimmerIdx = opts.size();
+        opts.add(new SheetDialog.Option("dimmer", null, TvIcons.MOON,
                 I18n.setDimmerTitle(this),
                 I18n.setDimmerDesc(this),
                 null, 0, true, dimmed, false,
@@ -1248,13 +1331,15 @@ public class LauncherActivity extends Activity {
                         boolean next = !LauncherPrefs.isDimmed(LauncherActivity.this);
                         LauncherPrefs.setDimmed(LauncherActivity.this, next);
                         applyVisualPrefs();
-                        renderQuickSettingsSheet(5);
+                        renderQuickSettingsSheet(dimmerIdx);
                     }
                 }));
-        opts.add(new SheetDialog.Option("wifi", TvIcons.WIFI,
+
+        // Group 3: RETE E RIPRISTINO
+        opts.add(new SheetDialog.Option("wifi", I18n.settingsGroupNetwork(this), TvIcons.WIFI,
                 I18n.setWifiTitle(this),
-                null,
-                net != null ? net : "Offline", net != null ? TvTokens.STATUS_OK : TvTokens.STATUS_WARN,
+                I18n.setWifiDesc(this),
+                net != null ? net : I18n.wifiOff(this), net != null ? TvTokens.STATUS_OK : TvTokens.STATUS_WARN,
                 false, false, false,
                 new Runnable() {
                     @Override public void run() {
@@ -1265,7 +1350,7 @@ public class LauncherActivity extends Activity {
                     }
                 }));
         if (fireOs) {
-            opts.add(new SheetDialog.Option("amazon", TvIcons.HOME,
+            opts.add(new SheetDialog.Option("amazon", null, TvIcons.HOME,
                     I18n.setAmazonTitle(this),
                     I18n.setAmazonDesc(this),
                     null, 0, false, false, false,
@@ -1279,10 +1364,10 @@ public class LauncherActivity extends Activity {
                         }
                     }));
         } else if (AndroidTvHomeSetup.isStockLauncherDisabled(this)) {
-            opts.add(new SheetDialog.Option("restoreAtv", TvIcons.HOME,
+            opts.add(new SheetDialog.Option("restoreAtv", null, TvIcons.HOME,
                     I18n.setRestoreAtvTitle(this),
                     I18n.setRestoreAtvDesc(this),
-                    null, 0, false, false, false,
+                    null, 0, false, false, true,
                     new Runnable() {
                         @Override public void run() {
                             sheetDialog.hide();
@@ -1291,9 +1376,9 @@ public class LauncherActivity extends Activity {
                         }
                     }));
         }
-        opts.add(new SheetDialog.Option("settings", TvIcons.SETTINGS,
+        opts.add(new SheetDialog.Option("settings", null, TvIcons.SETTINGS,
                 I18n.setSysTitle(this),
-                null,
+                I18n.setSysDesc(this),
                 null, 0, false, false, false,
                 new Runnable() {
                     @Override public void run() {
@@ -1304,7 +1389,7 @@ public class LauncherActivity extends Activity {
                     }
                 }));
         final int coffeeIdx = opts.size();
-        opts.add(new SheetDialog.Option("coffee", TvIcons.COFFEE,
+        opts.add(new SheetDialog.Option("coffee", null, TvIcons.COFFEE,
                 I18n.setCoffeeTitle(this),
                 I18n.setCoffeeDesc(this),
                 null, 0, false, false, false,
@@ -1314,8 +1399,8 @@ public class LauncherActivity extends Activity {
                     }
                 }));
 
-        sheetDialog.show(null, I18n.settingsTitle(this), null,
-                null, opts, focusIdx, 560, I18n.btnDone(this));
+        sheetDialog.showSideSheet(I18n.settingsTitle(this), I18n.settingsSub(this),
+                opts, focusIdx, 540, I18n.hintEdit(this));
     }
 
     private void openCoffeeQrSheet(int returnIdx) {
@@ -1391,6 +1476,7 @@ public class LauncherActivity extends Activity {
                             LauncherPrefs.setRoomKey(LauncherActivity.this, key);
                             String display = I18n.currentRoomDisplay(LauncherActivity.this);
                             if (profLabelView != null) profLabelView.setText(display);
+                            if (settingsPill != null) settingsPill.setMeta(display);
                             toast.show(I18n.toastRoomSaved(LauncherActivity.this, display));
                             currentPlane = Plane.QUICK_SETTINGS;
                             renderQuickSettingsSheet(2);
@@ -1436,6 +1522,7 @@ public class LauncherActivity extends Activity {
                             if (val.length() > 24) val = val.substring(0, 24);
                             LauncherPrefs.setCustomRoom(LauncherActivity.this, val);
                             if (profLabelView != null) profLabelView.setText(val);
+                            if (settingsPill != null) settingsPill.setMeta(val);
                             toast.show(I18n.toastRoomSaved(LauncherActivity.this, val));
                             currentPlane = Plane.QUICK_SETTINGS;
                             renderQuickSettingsSheet(2);
@@ -1593,7 +1680,9 @@ public class LauncherActivity extends Activity {
 
         if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
             if (event.getRepeatCount() == 0) {
-                if (!isMoving && (currentPlane == Plane.HERO_RAIL || currentPlane == Plane.ALL_APPS_MODAL)) {
+                boolean onAppCard = !isMoving && (currentPlane == Plane.HERO_RAIL
+                        || (currentPlane == Plane.ALL_APPS_MODAL && !allAppsOverlay.isTabsFocused()));
+                if (onAppCard) {
                     centerDownOnApp = true;
                     longPressFired = false;
                     handler.removeCallbacks(longPressTask);
@@ -1664,6 +1753,9 @@ public class LauncherActivity extends Activity {
                 openQuickSettingsSheet();
                 break;
             case ALL_APPS_MODAL:
+                if (allAppsOverlay.activateTabIfFocused()) {
+                    break;
+                }
                 AppEntry app = allAppsOverlay.getFocusedApp();
                 if (app != null) {
                     allAppsOverlay.hide();

@@ -41,11 +41,14 @@ import it.minimal.tvlauncher.ui.TvTokens;
 public class SetupActivity extends Activity {
 
     private final List<LinearLayout> actionRows = new ArrayList<LinearLayout>();
+    private final List<Boolean> actionIsPrimary = new ArrayList<Boolean>();
+    private final List<Boolean> actionIsWarn = new ArrayList<Boolean>();
     private final List<Runnable> actionRunners = new ArrayList<Runnable>();
     private int focusedIndex;
 
     private TvSetup tvSetup;
     private LinearLayout statusList;
+    private ScrollView rightScroll;
     private LinearLayout actionsContainer;
     private TextView platformBadge;
     private TextView readinessBadge;
@@ -112,28 +115,32 @@ public class SetupActivity extends Activity {
         int safeY = Math.round(getResources().getDisplayMetrics().heightPixels * 0.04f);
 
         FrameLayout root = new FrameLayout(this);
-        AmbientBackdropView bg = new AmbientBackdropView(this);
-        bg.setAccentColor(TvTokens.withAlpha(TvTokens.STATUS_OK, 0.14f));
-        root.addView(bg, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        root.setBackgroundColor(TvTokens.BG_CANVAS);
 
-        LinearLayout shell = new LinearLayout(this);
-        shell.setOrientation(LinearLayout.VERTICAL);
-        shell.setPadding(safeX, safeY, safeX, safeY);
+        LinearLayout outer = new LinearLayout(this);
+        outer.setOrientation(LinearLayout.VERTICAL);
 
         // Header
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(safeX, safeY, safeX, TvTokens.dp(this, 18));
+
+        android.widget.ImageView brandMark = new android.widget.ImageView(this);
+        brandMark.setImageResource(R.drawable.ic_launcher_foreground);
+        brandMark.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        LinearLayout.LayoutParams bmLp = new LinearLayout.LayoutParams(TvTokens.dp(this, 52), TvTokens.dp(this, 32));
+        bmLp.rightMargin = TvTokens.dp(this, 18);
+        header.addView(brandMark, bmLp);
 
         LinearLayout titleCol = new LinearLayout(this);
         titleCol.setOrientation(LinearLayout.VERTICAL);
         TextView title = new TextView(this);
         title.setText(I18n.setupPageTitle(this));
         title.setTextColor(TvTokens.TEXT_PRIMARY);
-        title.setTypeface(TvTokens.FONT_DISPLAY_SEMI);
-        title.setTextSize(28);
-        title.setLetterSpacing(-0.025f);
+        title.setTypeface(TvTokens.FONT_DISPLAY_BOLD);
+        title.setTextSize(26);
+        title.setLetterSpacing(-0.02f);
         titleCol.addView(title);
 
         subtitleView = new TextView(this);
@@ -145,27 +152,50 @@ public class SetupActivity extends Activity {
         titleCol.addView(subtitleView, slp);
         header.addView(titleCol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
+        LinearLayout devicePill = new LinearLayout(this);
+        devicePill.setOrientation(LinearLayout.HORIZONTAL);
+        devicePill.setGravity(Gravity.CENTER_VERTICAL);
+        GradientDrawable pbg = new GradientDrawable();
+        pbg.setColor(TvTokens.SURFACE_1);
+        pbg.setCornerRadius(TvTokens.dpf(this, 999));
+        pbg.setStroke(TvTokens.dp(this, 1), TvTokens.BORDER_STRONG);
+        devicePill.setBackground(pbg);
+        devicePill.setPadding(TvTokens.dp(this, 14), TvTokens.dp(this, 7), TvTokens.dp(this, 14), TvTokens.dp(this, 7));
+
+        View devDot = new View(this);
+        GradientDrawable devDbg = new GradientDrawable();
+        devDbg.setShape(GradientDrawable.OVAL);
+        devDbg.setColor(TvTokens.STATUS_OK);
+        devDot.setBackground(devDbg);
+        LinearLayout.LayoutParams ddLp = new LinearLayout.LayoutParams(TvTokens.dp(this, 7), TvTokens.dp(this, 7));
+        ddLp.rightMargin = TvTokens.dp(this, 8);
+        devicePill.addView(devDot, ddLp);
+
         platformBadge = new TextView(this);
         platformBadge.setTextSize(11.5f);
-        platformBadge.setTypeface(TvTokens.FONT_MEDIUM);
-        platformBadge.setTextColor(TvTokens.TEXT_PRIMARY);
-        GradientDrawable pbg = new GradientDrawable();
-        pbg.setColor(TvTokens.SURFACE_CARD);
-        pbg.setCornerRadius(TvTokens.dpf(this, 999));
-        pbg.setStroke(TvTokens.dp(this, 1), TvTokens.BORDER_HOVER);
-        platformBadge.setBackground(pbg);
-        platformBadge.setPadding(TvTokens.dp(this, 14), TvTokens.dp(this, 6), TvTokens.dp(this, 14), TvTokens.dp(this, 6));
-        header.addView(platformBadge);
-        shell.addView(header);
+        platformBadge.setTypeface(TvTokens.FONT_MONO);
+        platformBadge.setTextColor(TvTokens.TEXT_SECONDARY);
+        devicePill.addView(platformBadge);
+        header.addView(devicePill);
+        outer.addView(header);
 
-        // Two-column body: Left = Live Status Checklist, Right = Action Cards
+        // Header bottom hairline
+        View hdrDivider = new View(this);
+        hdrDivider.setBackgroundColor(TvTokens.BORDER_HAIRLINE);
+        outer.addView(hdrDivider, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, TvTokens.dp(this, 1)));
+
+        // Two-column body: Left = Live Status Card + note, Right = Action Cards
         LinearLayout columns = new LinearLayout(this);
         columns.setOrientation(LinearLayout.HORIZONTAL);
+        columns.setPadding(safeX, TvTokens.dp(this, 24), safeX, TvTokens.dp(this, 18));
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f);
-        clp.topMargin = TvTokens.dp(this, 22);
 
-        // Left Card (Status Checklist)
+        // Left Column (Status Card + Safety Note)
+        LinearLayout leftCol = new LinearLayout(this);
+        leftCol.setOrientation(LinearLayout.VERTICAL);
+
         LinearLayout leftCard = createPanelCard();
         LinearLayout leftHeader = new LinearLayout(this);
         leftHeader.setOrientation(LinearLayout.HORIZONTAL);
@@ -173,80 +203,147 @@ public class SetupActivity extends Activity {
 
         TextView leftHeading = new TextView(this);
         leftHeading.setText(I18n.setupStatusHeading(this));
-        leftHeading.setTextColor(TvTokens.TEXT_MUTED);
-        leftHeading.setTextSize(12);
-        leftHeading.setTypeface(TvTokens.FONT_BOLD);
+        leftHeading.setTextColor(TvTokens.TEXT_TERTIARY);
+        leftHeading.setTextSize(11);
+        leftHeading.setTypeface(TvTokens.FONT_MONO_MED);
         leftHeading.setAllCaps(true);
-        leftHeading.setLetterSpacing(0.06f);
+        leftHeading.setLetterSpacing(0.12f);
         leftHeader.addView(leftHeading, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
         readinessBadge = new TextView(this);
-        readinessBadge.setTextSize(10.5f);
+        readinessBadge.setTextSize(10f);
         readinessBadge.setTypeface(TvTokens.FONT_MONO_SEMI);
-        readinessBadge.setLetterSpacing(0.04f);
+        readinessBadge.setLetterSpacing(0.06f);
         readinessBadge.setPadding(TvTokens.dp(this, 10), TvTokens.dp(this, 3), TvTokens.dp(this, 10), TvTokens.dp(this, 3));
         leftHeader.addView(readinessBadge);
         leftCard.addView(leftHeader);
 
+        View lhDiv = new View(this);
+        lhDiv.setBackgroundColor(TvTokens.BORDER_HAIRLINE);
+        LinearLayout.LayoutParams lhDlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, TvTokens.dp(this, 1));
+        lhDlp.topMargin = TvTokens.dp(this, 12);
+        leftCard.addView(lhDiv, lhDlp);
+
+        ScrollView statusScroll = new ScrollView(this);
+        statusScroll.setVerticalScrollBarEnabled(false);
+        statusScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         statusList = new LinearLayout(this);
         statusList.setOrientation(LinearLayout.VERTICAL);
+        statusScroll.addView(statusList);
         LinearLayout.LayoutParams sllp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        sllp.topMargin = TvTokens.dp(this, 14);
-        leftCard.addView(statusList, sllp);
-
-        View spacer = new View(this);
-        leftCard.addView(spacer, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f);
+        sllp.topMargin = TvTokens.dp(this, 6);
+        leftCard.addView(statusScroll, sllp);
 
         pcCmdBox = new TextView(this);
         pcCmdBox.setTextColor(TvTokens.TEXT_SECONDARY);
         pcCmdBox.setTypeface(TvTokens.FONT_MONO);
-        pcCmdBox.setTextSize(8.9f);
+        pcCmdBox.setTextSize(8.2f);
         pcCmdBox.setLetterSpacing(-0.02f);
-        pcCmdBox.setLineSpacing(TvTokens.dpf(this, 2), 1f);
+        pcCmdBox.setLineSpacing(TvTokens.dpf(this, 1.5f), 1f);
         GradientDrawable cbg = new GradientDrawable();
         cbg.setColor(TvTokens.BG_CANVAS);
         cbg.setCornerRadius(TvTokens.dpf(this, 10));
         cbg.setStroke(TvTokens.dp(this, 1), TvTokens.BORDER_HAIRLINE);
         pcCmdBox.setBackground(cbg);
-        pcCmdBox.setPadding(TvTokens.dp(this, 12), TvTokens.dp(this, 10), TvTokens.dp(this, 12), TvTokens.dp(this, 10));
+        pcCmdBox.setPadding(TvTokens.dp(this, 12), TvTokens.dp(this, 8), TvTokens.dp(this, 12), TvTokens.dp(this, 8));
         LinearLayout.LayoutParams boxLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        boxLp.topMargin = TvTokens.dp(this, 14);
+        boxLp.topMargin = TvTokens.dp(this, 10);
         leftCard.addView(pcCmdBox, boxLp);
 
-        LinearLayout.LayoutParams lcp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.46f);
-        lcp.rightMargin = TvTokens.dp(this, 18);
-        columns.addView(leftCard, lcp);
+        leftCol.addView(leftCard, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        // Right Card (Interactive Setup Actions)
-        ScrollView rightScroll = new ScrollView(this);
-        rightScroll.setVerticalScrollBarEnabled(false);
-        rightScroll.setClipToPadding(false);
-        rightScroll.setClipChildren(false);
-        rightScroll.setPadding(TvTokens.dp(this, 6), 0, TvTokens.dp(this, 6), TvTokens.dp(this, 16));
-        actionsContainer = new LinearLayout(this);
-        actionsContainer.setOrientation(LinearLayout.VERTICAL);
-        actionsContainer.setClipChildren(false);
-        rightScroll.addView(actionsContainer);
-        columns.addView(rightScroll, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.54f));
-
-        shell.addView(columns, clp);
-
-        // Footer safety note
         TextView foot = new TextView(this);
         foot.setText(PlatformDetector.isFireOs(this) ? I18n.setupFooterSafety(this) : I18n.setupFooterSafetyAtv(this));
-        foot.setTextColor(TvTokens.TEXT_MUTED);
+        foot.setTextColor(TvTokens.TEXT_TERTIARY);
         foot.setTextSize(11.5f);
         LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        flp.topMargin = TvTokens.dp(this, 14);
-        shell.addView(foot, flp);
+        flp.topMargin = TvTokens.dp(this, 12);
+        leftCol.addView(foot, flp);
 
-        root.addView(shell, new FrameLayout.LayoutParams(
+        LinearLayout.LayoutParams lcp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.46f);
+        lcp.rightMargin = TvTokens.dp(this, 26);
+        columns.addView(leftCol, lcp);
+
+        // Right Column (Interactive Setup Actions)
+        rightScroll = new ScrollView(this);
+        rightScroll.setVerticalScrollBarEnabled(true);
+        rightScroll.setScrollBarStyle(View.SCROLLBARS_OUTSIDE_OVERLAY);
+        rightScroll.setClipToPadding(true);
+        rightScroll.setClipChildren(true);
+        rightScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        actionsContainer = new LinearLayout(this);
+        actionsContainer.setOrientation(LinearLayout.VERTICAL);
+        actionsContainer.setClipChildren(false);
+        actionsContainer.setClipToPadding(false);
+        actionsContainer.setPadding(TvTokens.dp(this, 6), TvTokens.dp(this, 4), TvTokens.dp(this, 10), TvTokens.dp(this, 20));
+        rightScroll.addView(actionsContainer);
+        columns.addView(rightScroll, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.54f));
+
+        outer.addView(columns, clp);
+
+        // Unified Bottom Hint Bar
+        View ftrDivider = new View(this);
+        ftrDivider.setBackgroundColor(TvTokens.BORDER_HAIRLINE);
+        outer.addView(ftrDivider, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, TvTokens.dp(this, 1)));
+
+        LinearLayout footerBar = new LinearLayout(this);
+        footerBar.setOrientation(LinearLayout.HORIZONTAL);
+        footerBar.setGravity(Gravity.CENTER_VERTICAL);
+        footerBar.setPadding(safeX, TvTokens.dp(this, 14), safeX, safeY);
+
+        LinearLayout hintsRow = new LinearLayout(this);
+        hintsRow.setOrientation(LinearLayout.HORIZONTAL);
+        hintsRow.setGravity(Gravity.CENTER_VERTICAL);
+        addFooterHint(hintsRow, I18n.hintArrows(this), I18n.hintNavigate(this));
+        addFooterHint(hintsRow, "OK", I18n.hintSelect(this));
+        addFooterHint(hintsRow, I18n.hintBackKey(this), I18n.hintReturn(this));
+        footerBar.addView(hintsRow, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView brand = new TextView(this);
+        brand.setText("Onyx Launcher");
+        brand.setTextColor(TvTokens.TEXT_TERTIARY);
+        brand.setTypeface(TvTokens.FONT_MONO);
+        brand.setTextSize(11.5f);
+        brand.setLetterSpacing(0.04f);
+        footerBar.addView(brand);
+
+        outer.addView(footerBar);
+
+        root.addView(outer, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         setContentView(root);
+    }
+
+    private void addFooterHint(LinearLayout parent, String key, String label) {
+        TextView b = new TextView(this);
+        b.setText(key);
+        b.setTextColor(TvTokens.TEXT_PRIMARY);
+        b.setTypeface(TvTokens.FONT_MONO_MED);
+        b.setTextSize(10f);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(TvTokens.SURFACE_1);
+        bg.setCornerRadius(TvTokens.dpf(this, 6));
+        bg.setStroke(TvTokens.dp(this, 1), TvTokens.BORDER_STRONG);
+        b.setBackground(bg);
+        b.setPadding(TvTokens.dp(this, 8), TvTokens.dp(this, 3), TvTokens.dp(this, 8), TvTokens.dp(this, 3));
+        parent.addView(b);
+
+        TextView l = new TextView(this);
+        l.setText(label);
+        l.setTextColor(TvTokens.TEXT_SECONDARY);
+        l.setTypeface(TvTokens.FONT_REGULAR);
+        l.setTextSize(12f);
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        llp.leftMargin = TvTokens.dp(this, 7);
+        llp.rightMargin = TvTokens.dp(this, 20);
+        parent.addView(l, llp);
     }
 
     private LinearLayout createPanelCard() {
@@ -257,7 +354,7 @@ public class SetupActivity extends Activity {
         bg.setCornerRadius(TvTokens.dpf(this, 16));
         bg.setStroke(TvTokens.dp(this, 1), TvTokens.BORDER_HAIRLINE);
         card.setBackground(bg);
-        card.setPadding(TvTokens.dp(this, 20), TvTokens.dp(this, 18), TvTokens.dp(this, 20), TvTokens.dp(this, 18));
+        card.setPadding(TvTokens.dp(this, 18), TvTokens.dp(this, 14), TvTokens.dp(this, 18), TvTokens.dp(this, 14));
         return card;
     }
 
@@ -268,6 +365,8 @@ public class SetupActivity extends Activity {
         statusList.removeAllViews();
         actionsContainer.removeAllViews();
         actionRows.clear();
+        actionIsPrimary.clear();
+        actionIsWarn.clear();
         actionRunners.clear();
 
         if (fireOs) {
@@ -301,10 +400,9 @@ public class SetupActivity extends Activity {
 
             if (ready) {
                 addSectionHeading(I18n.setupSectionReady(this), false);
-                addActionRow(TvIcons.CHECK,
+                addPrimaryActionRow(TvIcons.CHECK,
                         I18n.setupOpenLauncher(this),
                         I18n.setupOpenLauncherDesc(this),
-                        TvTokens.STATUS_OK,
                         new Runnable() { @Override public void run() { finishOnboardingAndOpenLauncher(); } });
 
                 addSectionHeading(I18n.setupSectionBackup(this), true);
@@ -387,10 +485,9 @@ public class SetupActivity extends Activity {
 
             if (ready) {
                 addSectionHeading(I18n.setupSectionReady(this), false);
-                addActionRow(TvIcons.CHECK,
+                addPrimaryActionRow(TvIcons.CHECK,
                         I18n.setupOpenLauncher(this),
                         I18n.setupOpenLauncherDesc(this),
-                        TvTokens.STATUS_OK,
                         new Runnable() { @Override public void run() { finishOnboardingAndOpenLauncher(); } });
 
                 addSectionHeading(I18n.setupSectionBackup(this), true);
@@ -455,41 +552,44 @@ public class SetupActivity extends Activity {
     }
 
     private void addStatusRow(String label, String value, int color) {
+        boolean compact = PlatformDetector.isFireOs(this);
         LinearLayout row = new LinearLayout(this);
         row.setFocusable(false);
         row.setFocusableInTouchMode(false);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(0, TvTokens.dp(this, 7), 0, TvTokens.dp(this, 7));
+        int vPad = TvTokens.dp(this, compact ? 4 : 7);
+        row.setPadding(0, vPad, 0, vPad);
 
         View dot = new View(this);
         GradientDrawable dbg = new GradientDrawable();
         dbg.setShape(GradientDrawable.OVAL);
         dbg.setColor(color);
         dot.setBackground(dbg);
-        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(TvTokens.dp(this, 8), TvTokens.dp(this, 8));
-        dlp.rightMargin = TvTokens.dp(this, 10);
+        int dotSize = TvTokens.dp(this, compact ? 6.5f : 8f);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dotSize, dotSize);
+        dlp.rightMargin = TvTokens.dp(this, 9);
         row.addView(dot, dlp);
 
         TextView lbl = new TextView(this);
         lbl.setText(label);
         lbl.setTextColor(TvTokens.TEXT_SECONDARY);
-        lbl.setTextSize(13);
+        lbl.setTextSize(compact ? 11.5f : 13f);
         lbl.setSingleLine(true);
         lbl.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        llp.rightMargin = TvTokens.dp(this, 12);
+        llp.rightMargin = TvTokens.dp(this, 10);
         row.addView(lbl, llp);
 
         TextView val = new TextView(this);
         val.setText(value);
         val.setTextColor(color);
         val.setTypeface(TvTokens.FONT_MEDIUM);
-        val.setTextSize(12);
+        val.setTextSize(compact ? 11f : 12f);
         val.setSingleLine(true);
         val.setEllipsize(android.text.TextUtils.TruncateAt.END);
         val.setGravity(Gravity.END);
-        val.setMaxWidth(TvTokens.dp(this, 190));
+        val.setMaxWidth(TvTokens.dp(this, 185));
         row.addView(val);
 
         statusList.addView(row);
@@ -511,11 +611,7 @@ public class SetupActivity extends Activity {
         actionsContainer.addView(heading, hlp);
     }
 
-    private void addActionRow(int iconId, String title, String desc, final Runnable action) {
-        addActionRow(iconId, title, desc, TvTokens.TEXT_PRIMARY, action);
-    }
-
-    private void addActionRow(int iconId, String title, String desc, int iconColor, final Runnable action) {
+    private void addPrimaryActionRow(int iconId, String title, String desc, final Runnable action) {
         final int idx = actionRows.size();
         LinearLayout row = new LinearLayout(this);
         row.setFocusable(false);
@@ -523,30 +619,102 @@ public class SetupActivity extends Activity {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(TvTokens.SURFACE_1);
-        bg.setCornerRadius(TvTokens.dpf(this, 12));
-        bg.setStroke(TvTokens.dp(this, 1), TvTokens.BORDER_HAIRLINE);
+        bg.setColor(TvTokens.ACCENT);
+        bg.setCornerRadius(TvTokens.dpf(this, 14));
+        bg.setStroke(TvTokens.dp(this, 2), TvTokens.ACCENT);
         row.setBackground(bg);
         row.setPadding(TvTokens.dp(this, 18), TvTokens.dp(this, 14), TvTokens.dp(this, 18), TvTokens.dp(this, 14));
 
-        View icon = TvIcons.iconView(this, iconId, iconColor, 20);
+        View icon = TvIcons.iconView(this, iconId, TvTokens.TEXT_INVERSE, 24);
         LinearLayout.LayoutParams ilp = (LinearLayout.LayoutParams) icon.getLayoutParams();
-        ilp.rightMargin = TvTokens.dp(this, 14);
+        ilp.rightMargin = TvTokens.dp(this, 16);
         row.addView(icon, ilp);
 
         LinearLayout textCol = new LinearLayout(this);
         textCol.setOrientation(LinearLayout.VERTICAL);
         TextView t = new TextView(this);
         t.setText(title);
-        t.setTextColor(TvTokens.TEXT_PRIMARY);
-        t.setTypeface(TvTokens.FONT_MEDIUM);
-        t.setTextSize(15);
+        t.setTextColor(TvTokens.TEXT_INVERSE);
+        t.setTypeface(TvTokens.FONT_DISPLAY_BOLD);
+        t.setTextSize(17.5f);
         textCol.addView(t);
 
         TextView d = new TextView(this);
         d.setText(desc);
-        d.setTextColor(TvTokens.TEXT_SECONDARY);
-        d.setTextSize(12);
+        d.setTextColor(TvTokens.TEXT_INVERSE_MUTED);
+        d.setTypeface(TvTokens.FONT_REGULAR);
+        d.setTextSize(13f);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        dlp.topMargin = TvTokens.dp(this, 2);
+        textCol.addView(d, dlp);
+        row.addView(textCol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                setFocusedIndex(idx);
+                action.run();
+            }
+        });
+
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        rlp.bottomMargin = TvTokens.dp(this, 14);
+        actionsContainer.addView(row, rlp);
+        actionRows.add(row);
+        actionIsPrimary.add(Boolean.TRUE);
+        actionIsWarn.add(Boolean.FALSE);
+        actionRunners.add(action);
+    }
+
+    private void addActionRow(int iconId, String title, String desc, final Runnable action) {
+        addActionRow(iconId, title, desc, TvTokens.TEXT_SECONDARY, action);
+    }
+
+    private void addActionRow(int iconId, String title, String desc, int iconColor, final Runnable action) {
+        final int idx = actionRows.size();
+        boolean isWarn = iconColor == TvTokens.STATUS_WARN;
+        LinearLayout row = new LinearLayout(this);
+        row.setFocusable(false);
+        row.setFocusableInTouchMode(false);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(TvTokens.SURFACE_1);
+        bg.setCornerRadius(TvTokens.dpf(this, 10));
+        bg.setStroke(TvTokens.dp(this, 1), TvTokens.BORDER_HAIRLINE);
+        row.setBackground(bg);
+        row.setPadding(TvTokens.dp(this, 14), TvTokens.dp(this, 11), TvTokens.dp(this, 14), TvTokens.dp(this, 11));
+
+        FrameLayout iconWrap = new FrameLayout(this);
+        GradientDrawable iwb = new GradientDrawable();
+        iwb.setColor(isWarn ? TvTokens.STATUS_WARN_BG : TvTokens.SURFACE_2);
+        iwb.setCornerRadius(TvTokens.dpf(this, 6));
+        iwb.setStroke(TvTokens.dp(this, 1), isWarn ? TvTokens.STATUS_WARN_BORDER : TvTokens.BORDER_HAIRLINE);
+        iconWrap.setBackground(iwb);
+
+        View icon = TvIcons.iconView(this, iconId, isWarn ? TvTokens.STATUS_WARN : iconColor, 20);
+        FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(TvTokens.dp(this, 20), TvTokens.dp(this, 20));
+        ilp.gravity = Gravity.CENTER;
+        iconWrap.addView(icon, ilp);
+
+        LinearLayout.LayoutParams iwlp = new LinearLayout.LayoutParams(TvTokens.dp(this, 42), TvTokens.dp(this, 42));
+        iwlp.rightMargin = TvTokens.dp(this, 14);
+        row.addView(iconWrap, iwlp);
+
+        LinearLayout textCol = new LinearLayout(this);
+        textCol.setOrientation(LinearLayout.VERTICAL);
+        TextView t = new TextView(this);
+        t.setText(title);
+        t.setTextColor(TvTokens.TEXT_PRIMARY);
+        t.setTypeface(TvTokens.FONT_DISPLAY_SEMI);
+        t.setTextSize(15f);
+        textCol.addView(t);
+
+        TextView d = new TextView(this);
+        d.setText(desc);
+        d.setTextColor(TvTokens.TEXT_TERTIARY);
+        d.setTextSize(12.5f);
         LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         dlp.topMargin = TvTokens.dp(this, 2);
@@ -565,6 +733,8 @@ public class SetupActivity extends Activity {
         rlp.bottomMargin = TvTokens.dp(this, 10);
         actionsContainer.addView(row, rlp);
         actionRows.add(row);
+        actionIsPrimary.add(Boolean.FALSE);
+        actionIsWarn.add(Boolean.valueOf(isWarn));
         actionRunners.add(action);
     }
 
@@ -574,9 +744,9 @@ public class SetupActivity extends Activity {
         int fg = ready ? TvTokens.STATUS_OK : TvTokens.STATUS_WARN;
         readinessBadge.setTextColor(fg);
         GradientDrawable rbg = new GradientDrawable();
-        rbg.setColor(TvTokens.withAlpha(fg, 0.14f));
-        rbg.setCornerRadius(TvTokens.dpf(this, 999));
-        rbg.setStroke(TvTokens.dp(this, 1), TvTokens.withAlpha(fg, 0.38f));
+        rbg.setColor(ready ? TvTokens.STATUS_OK_BG : TvTokens.STATUS_WARN_BG);
+        rbg.setCornerRadius(TvTokens.dpf(this, 6));
+        rbg.setStroke(TvTokens.dp(this, 1), ready ? TvTokens.STATUS_OK_BORDER : TvTokens.STATUS_WARN_BORDER);
         readinessBadge.setBackground(rbg);
     }
 
@@ -585,14 +755,47 @@ public class SetupActivity extends Activity {
         focusedIndex = Math.max(0, Math.min(idx, actionRows.size() - 1));
         for (int i = 0; i < actionRows.size(); i++) {
             boolean f = i == focusedIndex;
+            boolean primary = i < actionIsPrimary.size() && Boolean.TRUE.equals(actionIsPrimary.get(i));
+            boolean warn = i < actionIsWarn.size() && Boolean.TRUE.equals(actionIsWarn.get(i));
             LinearLayout r = actionRows.get(i);
             GradientDrawable bg = (GradientDrawable) r.getBackground();
-            bg.setColor(f ? TvTokens.SURFACE_2 : TvTokens.SURFACE_1);
-            bg.setStroke(TvTokens.dp(this, f ? 2f : 1f), f ? TvTokens.FOCUS_RING : TvTokens.BORDER_HAIRLINE);
-            r.animate().scaleX(f ? 1.015f : 1f).scaleY(f ? 1.015f : 1f)
+            if (primary) {
+                bg.setColor(f ? TvTokens.ACCENT_HOVER : TvTokens.ACCENT);
+                bg.setStroke(TvTokens.dp(this, f ? 2.5f : 2f), f ? TvTokens.FOCUS_RING : TvTokens.ACCENT);
+            } else if (f) {
+                bg.setColor(TvTokens.SURFACE_3);
+                bg.setStroke(TvTokens.dp(this, 1.8f), warn ? TvTokens.STATUS_WARN : TvTokens.FOCUS_RING);
+            } else {
+                bg.setColor(TvTokens.SURFACE_1);
+                bg.setStroke(TvTokens.dp(this, 1f), TvTokens.BORDER_HAIRLINE);
+            }
+            r.animate().scaleX(f ? 1.012f : 1f).scaleY(f ? 1.012f : 1f)
                     .setDuration(TvTokens.DURATION_FOCUS).setInterpolator(TvTokens.EASE_TV).start();
-            r.setElevation(f ? TvTokens.dpf(this, 10) : 0f);
         }
+        scrollToFocused();
+    }
+
+    private void scrollToFocused() {
+        if (rightScroll == null || actionRows.isEmpty() || focusedIndex < 0 || focusedIndex >= actionRows.size()) return;
+        final LinearLayout target = actionRows.get(focusedIndex);
+        target.post(new Runnable() {
+            @Override public void run() {
+                if (rightScroll == null) return;
+                int vh = rightScroll.getHeight();
+                if (vh <= 0) return;
+                int pad = TvTokens.dp(SetupActivity.this, 16);
+                int top = target.getTop() - pad;
+                int bottom = target.getBottom() + pad;
+                int sy = rightScroll.getScrollY();
+                if (focusedIndex == 0) {
+                    rightScroll.smoothScrollTo(0, 0);
+                } else if (top < sy) {
+                    rightScroll.smoothScrollTo(0, Math.max(0, top));
+                } else if (bottom > sy + vh) {
+                    rightScroll.smoothScrollTo(0, bottom - vh);
+                }
+            }
+        });
     }
 
     private void finishOnboardingAndOpenLauncher() {

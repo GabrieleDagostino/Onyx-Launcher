@@ -16,6 +16,7 @@ public final class AmbientBackdropView extends FrameLayout {
     private final View layerB;
     private boolean useA = true;
     private int currentColor = Integer.MIN_VALUE;
+    private boolean glowEnabled = false;
 
     public AmbientBackdropView(Context c) {
         super(c);
@@ -46,9 +47,32 @@ public final class AmbientBackdropView extends FrameLayout {
         addView(vignetteRadial, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
     }
 
+    public void setGlowEnabled(boolean enabled) {
+        if (this.glowEnabled == enabled) return;
+        this.glowEnabled = enabled;
+        if (!enabled) {
+            layerA.animate().cancel();
+            layerB.animate().cancel();
+            layerA.animate().alpha(0f).setDuration(260L).setInterpolator(TvTokens.EASE_AMBIENT).start();
+            layerB.animate().alpha(0f).setDuration(260L).setInterpolator(TvTokens.EASE_AMBIENT).start();
+        } else if (currentColor != Integer.MIN_VALUE) {
+            int c = currentColor;
+            currentColor = Integer.MIN_VALUE;
+            setAccentColor(c);
+        }
+    }
+
     public void setAccentColor(int accentColor) {
         if (accentColor == currentColor) return;
         currentColor = accentColor;
+
+        if (!glowEnabled) {
+            layerA.animate().cancel();
+            layerB.animate().cancel();
+            layerA.setAlpha(0f);
+            layerB.setAlpha(0f);
+            return;
+        }
 
         int w = getWidth() > 0 ? getWidth() : 1920;
         int r = accentColor == 0 ? 140 : Color.red(accentColor);

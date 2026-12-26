@@ -15,16 +15,20 @@ import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.List;
 
+import it.minimal.tvlauncher.data.I18n;
+
 /**
- * Obsidian TV / Silent Luxury Titanium Modal Dialog.
- * Used for Launcher Settings, Context Menu, App Info & Inputs/HDMI.
- * Features header bar with Close/Done pill, #1C212B action cards,
- * Ice Titanium ON/OFF toggle pills, and crisp double focus ring.
+ * Onyx Launcher — Dual-mode Dialog & Right Side Sheet component.
+ *  - showSideSheet(...): Right-anchored side sheet for Launcher Settings & Inputs/HDMI
+ *    with section group labels, mono counter badge (1 / N), 40dp icon boxes, and footer keycaps.
+ *  - show(...): Centered Titanium modal dialog for Context Menu, App Info & Room Picker.
+ *  - showCustom(...): Centered modal for custom content (e.g. Buy Me a Coffee QR).
  */
 public final class SheetDialog extends FrameLayout {
 
     public static final class Option {
         public final String id;
+        public final String sectionLabel; // Optional group header shown above this row
         public final int iconId;
         public final String title;
         public final String subtitle;
@@ -36,12 +40,18 @@ public final class SheetDialog extends FrameLayout {
         public final Runnable action;
 
         public Option(String id, int iconId, String title, String subtitle, String value, int dotColor, Runnable action) {
-            this(id, iconId, title, subtitle, value, dotColor, false, false, false, action);
+            this(id, null, iconId, title, subtitle, value, dotColor, false, false, false, action);
         }
 
         public Option(String id, int iconId, String title, String subtitle, String value, int dotColor,
                       boolean isToggle, boolean toggleOn, boolean isDanger, Runnable action) {
+            this(id, null, iconId, title, subtitle, value, dotColor, isToggle, toggleOn, isDanger, action);
+        }
+
+        public Option(String id, String sectionLabel, int iconId, String title, String subtitle, String value, int dotColor,
+                      boolean isToggle, boolean toggleOn, boolean isDanger, Runnable action) {
             this.id = id;
+            this.sectionLabel = sectionLabel;
             this.iconId = iconId;
             this.title = title;
             this.subtitle = subtitle;
@@ -73,15 +83,21 @@ public final class SheetDialog extends FrameLayout {
     private final TextView titleView;
     private final TextView subtitleView;
     private final TextView closePill;
+    private final TextView counterPill;
     private final LinearLayout kvContainer;
     private final FrameLayout customContainer;
     private final ScrollView scroller;
     private final LinearLayout listContainer;
+    private final View footerDivider;
+    private final LinearLayout footerView;
+    private final TextView footerOkLabel;
+    private final TextView footerCloseLabel;
+
     private final List<Option> options = new ArrayList<Option>();
     private final List<LinearLayout> optionViews = new ArrayList<LinearLayout>();
-    private final List<View> rowDividers = new ArrayList<View>();
     private int focusedIndex;
     private boolean open;
+    private boolean sideSheetMode;
     private Runnable onDismissListener;
 
     public SheetDialog(final Context c) {
@@ -100,31 +116,14 @@ public final class SheetDialog extends FrameLayout {
         card.setOrientation(LinearLayout.VERTICAL);
         card.setClipChildren(true);
         card.setClipToPadding(true);
-        card.setClipToOutline(true);
-        GradientDrawable cardBg = new GradientDrawable();
-        cardBg.setColor(TvTokens.SURFACE_1);
-        cardBg.setCornerRadius(TvTokens.dpf(c, 16));
-        cardBg.setStroke(TvTokens.dp(c, 1), TvTokens.BORDER_SUBTLE);
-        card.setBackground(cardBg);
-        card.setElevation(TvTokens.dpf(c, 28));
-        card.setPadding(TvTokens.dp(c, 1), TvTokens.dp(c, 1), TvTokens.dp(c, 1), TvTokens.dp(c, 1));
         card.setClickable(true);
-        card.setTranslationY(TvTokens.dpf(c, 8));
-        card.setScaleX(0.97f);
-        card.setScaleY(0.97f);
 
-        // Header bar matching dialog.tv-dialog .dialog-header (opaque + elevated so scrolled rows never overlap)
+        // Header bar
         headerView = new LinearLayout(c);
-        LinearLayout header = headerView;
-        GradientDrawable hdrBg = new GradientDrawable();
-        hdrBg.setColor(TvTokens.SURFACE_1);
-        float hr = TvTokens.dpf(c, 16);
-        hdrBg.setCornerRadii(new float[]{hr, hr, hr, hr, 0f, 0f, 0f, 0f});
-        header.setBackground(hdrBg);
-        header.setElevation(TvTokens.dpf(c, 12));
-        header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(TvTokens.dp(c, 26), TvTokens.dp(c, 18), TvTokens.dp(c, 24), TvTokens.dp(c, 16));
+        headerView.setBackgroundColor(TvTokens.SURFACE_1);
+        headerView.setOrientation(LinearLayout.HORIZONTAL);
+        headerView.setGravity(Gravity.CENTER_VERTICAL);
+        headerView.setPadding(TvTokens.dp(c, 26), TvTokens.dp(c, 22), TvTokens.dp(c, 24), TvTokens.dp(c, 18));
 
         iconBox = new FrameLayout(c);
         GradientDrawable ibBg = new GradientDrawable();
@@ -132,16 +131,16 @@ public final class SheetDialog extends FrameLayout {
         ibBg.setCornerRadius(TvTokens.dpf(c, 10));
         ibBg.setStroke(TvTokens.dp(c, 1), TvTokens.BORDER_HAIRLINE);
         iconBox.setBackground(ibBg);
-        LinearLayout.LayoutParams ibLp = new LinearLayout.LayoutParams(TvTokens.dp(c, 42), TvTokens.dp(c, 42));
+        LinearLayout.LayoutParams ibLp = new LinearLayout.LayoutParams(TvTokens.dp(c, 44), TvTokens.dp(c, 44));
         ibLp.rightMargin = TvTokens.dp(c, 14);
-        header.addView(iconBox, ibLp);
+        headerView.addView(iconBox, ibLp);
 
         LinearLayout headerText = new LinearLayout(c);
         headerText.setOrientation(LinearLayout.VERTICAL);
         titleView = new TextView(c);
         titleView.setTextColor(TvTokens.TEXT_PRIMARY);
-        titleView.setTypeface(TvTokens.FONT_DISPLAY_SEMI);
-        titleView.setTextSize(21);
+        titleView.setTypeface(TvTokens.FONT_DISPLAY_BOLD);
+        titleView.setTextSize(22f);
         titleView.setLetterSpacing(-0.02f);
         titleView.setSingleLine(true);
         titleView.setEllipsize(TextUtils.TruncateAt.END);
@@ -150,16 +149,31 @@ public final class SheetDialog extends FrameLayout {
         subtitleView = new TextView(c);
         subtitleView.setTextColor(TvTokens.TEXT_SECONDARY);
         subtitleView.setTypeface(TvTokens.FONT_REGULAR);
-        subtitleView.setTextSize(12.5f);
+        subtitleView.setTextSize(13f);
         subtitleView.setSingleLine(true);
         subtitleView.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
                 LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
-        subLp.topMargin = TvTokens.dp(c, 2);
+        subLp.topMargin = TvTokens.dp(c, 3);
         headerText.addView(subtitleView, subLp);
-        header.addView(headerText, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+        headerView.addView(headerText, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
 
-        // Right-aligned Close / Done pill
+        // Mono Counter Badge (Side sheet mode: "1 / 8")
+        counterPill = new TextView(c);
+        counterPill.setTextColor(TvTokens.TEXT_TERTIARY);
+        counterPill.setTypeface(TvTokens.FONT_MONO);
+        counterPill.setTextSize(11.5f);
+        counterPill.setFontFeatureSettings("tnum");
+        GradientDrawable cntBg = new GradientDrawable();
+        cntBg.setColor(TvTokens.SURFACE_2);
+        cntBg.setCornerRadius(TvTokens.dpf(c, 6));
+        cntBg.setStroke(TvTokens.dp(c, 1), TvTokens.BORDER_HAIRLINE);
+        counterPill.setBackground(cntBg);
+        counterPill.setPadding(TvTokens.dp(c, 10), TvTokens.dp(c, 4), TvTokens.dp(c, 10), TvTokens.dp(c, 4));
+        counterPill.setVisibility(GONE);
+        headerView.addView(counterPill);
+
+        // Close / Done pill (Modal mode)
         closePill = new TextView(c);
         closePill.setText("Fine");
         closePill.setTextColor(TvTokens.TEXT_SECONDARY);
@@ -168,7 +182,7 @@ public final class SheetDialog extends FrameLayout {
         GradientDrawable cpBg = new GradientDrawable();
         cpBg.setColor(TvTokens.SURFACE_2);
         cpBg.setCornerRadius(TvTokens.dpf(c, 8));
-        cpBg.setStroke(TvTokens.dp(c, 1), TvTokens.BORDER_HAIRLINE);
+        cpBg.setStroke(TvTokens.dp(c, 1), TvTokens.BORDER_STRONG);
         closePill.setBackground(cpBg);
         closePill.setPadding(TvTokens.dp(c, 14), TvTokens.dp(c, 7), TvTokens.dp(c, 14), TvTokens.dp(c, 7));
         closePill.setOnClickListener(new OnClickListener() {
@@ -176,13 +190,12 @@ public final class SheetDialog extends FrameLayout {
                 if (onDismissListener != null) onDismissListener.run();
             }
         });
-        header.addView(closePill);
-        card.addView(header);
+        headerView.addView(closePill);
+        card.addView(headerView);
 
         // Header bottom hairline
         dividerView = new View(c);
         dividerView.setBackgroundColor(TvTokens.BORDER_HAIRLINE);
-        dividerView.setElevation(TvTokens.dpf(c, 12));
         card.addView(dividerView, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, TvTokens.dp(c, 1)));
 
         // Optional Key-Value Spec Grid (for App Info)
@@ -190,7 +203,6 @@ public final class SheetDialog extends FrameLayout {
         kvContainer.setOrientation(LinearLayout.VERTICAL);
         kvContainer.setVisibility(GONE);
         kvContainer.setBackgroundColor(TvTokens.SURFACE_1);
-        kvContainer.setElevation(TvTokens.dpf(c, 12));
         kvContainer.setPadding(TvTokens.dp(c, 22), TvTokens.dp(c, 16), TvTokens.dp(c, 22), TvTokens.dp(c, 6));
         card.addView(kvContainer);
 
@@ -201,10 +213,14 @@ public final class SheetDialog extends FrameLayout {
         card.addView(customContainer, new LinearLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
-        // Action Rows list inside a textbook MaxHeight ScrollView (uses super.onMeasure so LinearLayout layout is exact)
+        // Scrollable action rows
         scroller = new ScrollView(c) {
             @Override
             protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                if (sideSheetMode) {
+                    super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+                    return;
+                }
                 int maxH = Math.round(c.getResources().getDisplayMetrics().heightPixels * 0.86f);
                 int fixedH = headerView.getMeasuredHeight() + dividerView.getMeasuredHeight()
                         + (kvContainer.getVisibility() == VISIBLE ? kvContainer.getMeasuredHeight() : 0);
@@ -217,34 +233,161 @@ public final class SheetDialog extends FrameLayout {
         scroller.setFillViewport(false);
         scroller.setClipChildren(true);
         scroller.setClipToPadding(true);
+
         listContainer = new LinearLayout(c);
         listContainer.setOrientation(LinearLayout.VERTICAL);
         listContainer.setClipChildren(false);
         listContainer.setClipToPadding(false);
-        listContainer.setPadding(TvTokens.dp(c, 14), TvTokens.dp(c, 10), TvTokens.dp(c, 14), TvTokens.dp(c, 14));
+        listContainer.setPadding(TvTokens.dp(c, 22), TvTokens.dp(c, 14), TvTokens.dp(c, 22), TvTokens.dp(c, 22));
         scroller.addView(listContainer);
         card.addView(scroller, new LinearLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+
+        // Side Sheet Footer
+        footerDivider = new View(c);
+        footerDivider.setBackgroundColor(TvTokens.BORDER_HAIRLINE);
+        footerDivider.setVisibility(GONE);
+        card.addView(footerDivider, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, TvTokens.dp(c, 1)));
+
+        footerView = new LinearLayout(c);
+        footerView.setOrientation(LinearLayout.HORIZONTAL);
+        footerView.setGravity(Gravity.CENTER_VERTICAL);
+        footerView.setBackgroundColor(TvTokens.SURFACE_1);
+        footerView.setPadding(TvTokens.dp(c, 26), TvTokens.dp(c, 14), TvTokens.dp(c, 26), TvTokens.dp(c, 18));
+        footerView.setVisibility(GONE);
+
+        footerOkLabel = addFooterKeyHint(c, footerView, "OK", I18n.hintEdit(c));
+        footerCloseLabel = addFooterKeyHint(c, footerView, I18n.hintBackKey(c), I18n.labelClose(c));
+        card.addView(footerView);
 
         LayoutParams clp = new LayoutParams(TvTokens.dp(c, 520), LayoutParams.WRAP_CONTENT);
         clp.gravity = Gravity.CENTER;
         addView(card, clp);
     }
 
+    private TextView addFooterKeyHint(Context c, LinearLayout parent, String key, String label) {
+        TextView b = new TextView(c);
+        b.setText(key);
+        b.setTextColor(TvTokens.TEXT_PRIMARY);
+        b.setTypeface(TvTokens.FONT_MONO_MED);
+        b.setTextSize(10f);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(TvTokens.SURFACE_2);
+        bg.setCornerRadius(TvTokens.dpf(c, 5));
+        bg.setStroke(TvTokens.dp(c, 1), TvTokens.BORDER_STRONG);
+        b.setBackground(bg);
+        b.setPadding(TvTokens.dp(c, 8), TvTokens.dp(c, 2), TvTokens.dp(c, 8), TvTokens.dp(c, 2));
+        parent.addView(b);
+
+        TextView l = new TextView(c);
+        l.setText(label);
+        l.setTextColor(TvTokens.TEXT_SECONDARY);
+        l.setTypeface(TvTokens.FONT_REGULAR);
+        l.setTextSize(12f);
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
+                LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+        llp.leftMargin = TvTokens.dp(c, 7);
+        llp.rightMargin = TvTokens.dp(c, 18);
+        parent.addView(l, llp);
+        return l;
+    }
+
     public boolean isOpen() { return open; }
     public int getFocusedIndex() { return focusedIndex; }
     public void setOnDismissListener(Runnable r) { onDismissListener = r; }
 
+    private void applyCardMode(boolean isSideSheet, int widthDp) {
+        Context c = getContext();
+        this.sideSheetMode = isSideSheet;
+        int screenW = c.getResources().getDisplayMetrics().widthPixels;
+        int targetW = isSideSheet
+                ? Math.min(TvTokens.dp(c, widthDp), Math.round(screenW * 0.92f))
+                : Math.min(TvTokens.dp(c, widthDp), Math.round(screenW * 0.92f));
+
+        LayoutParams clp = (LayoutParams) card.getLayoutParams();
+        clp.width = targetW;
+        clp.height = isSideSheet ? LayoutParams.MATCH_PARENT : LayoutParams.WRAP_CONTENT;
+        clp.gravity = isSideSheet ? (Gravity.END | Gravity.FILL_VERTICAL) : Gravity.CENTER;
+        card.setLayoutParams(clp);
+
+        LinearLayout.LayoutParams scLp = (LinearLayout.LayoutParams) scroller.getLayoutParams();
+        scLp.height = isSideSheet ? 0 : LayoutParams.WRAP_CONTENT;
+        scLp.weight = isSideSheet ? 1f : 0f;
+        scroller.setLayoutParams(scLp);
+
+        GradientDrawable cardBg = new GradientDrawable();
+        cardBg.setColor(TvTokens.SURFACE_1);
+        if (isSideSheet) {
+            cardBg.setCornerRadius(0f);
+            // Left hairline border via stroke trick or layer
+            cardBg.setStroke(TvTokens.dp(c, 1), TvTokens.BORDER_STRONG);
+            card.setClipToOutline(false);
+            card.setElevation(TvTokens.dpf(c, 24));
+            headerView.setPadding(TvTokens.dp(c, 28), TvTokens.dp(c, 28), TvTokens.dp(c, 26), TvTokens.dp(c, 18));
+            listContainer.setPadding(TvTokens.dp(c, 24), TvTokens.dp(c, 16), TvTokens.dp(c, 24), TvTokens.dp(c, 28));
+            closePill.setVisibility(GONE);
+            counterPill.setVisibility(VISIBLE);
+            footerDivider.setVisibility(VISIBLE);
+            footerView.setVisibility(VISIBLE);
+        } else {
+            cardBg.setCornerRadius(TvTokens.dpf(c, 14));
+            cardBg.setStroke(TvTokens.dp(c, 1), TvTokens.BORDER_STRONG);
+            card.setClipToOutline(true);
+            card.setElevation(TvTokens.dpf(c, 28));
+            headerView.setPadding(TvTokens.dp(c, 24), TvTokens.dp(c, 20), TvTokens.dp(c, 22), TvTokens.dp(c, 16));
+            listContainer.setPadding(TvTokens.dp(c, 20), TvTokens.dp(c, 14), TvTokens.dp(c, 20), TvTokens.dp(c, 18));
+            closePill.setVisibility(VISIBLE);
+            counterPill.setVisibility(GONE);
+            footerDivider.setVisibility(GONE);
+            footerView.setVisibility(GONE);
+        }
+        card.setBackground(cardBg);
+    }
+
+    /** Right-anchored Side Sheet (for Settings & Inputs / HDMI). */
+    public void showSideSheet(String title, String subtitle, List<Option> items, int initialIndex, int widthDp, String okHint) {
+        Context c = getContext();
+        applyCardMode(true, widthDp);
+
+        titleView.setText(title);
+        subtitleView.setText(subtitle == null ? "" : subtitle);
+        subtitleView.setVisibility(subtitle == null || subtitle.length() == 0 ? GONE : VISIBLE);
+        iconBox.setVisibility(GONE);
+        kvContainer.setVisibility(GONE);
+        customContainer.removeAllViews();
+        customContainer.setVisibility(GONE);
+        scroller.setVisibility(VISIBLE);
+        footerOkLabel.setText(okHint != null ? okHint : I18n.hintEdit(c));
+        footerCloseLabel.setText(I18n.labelClose(c));
+
+        updateOptions(items, initialIndex);
+        card.requestLayout();
+        scrollToFocused(false);
+
+        if (!open) {
+            open = true;
+            setVisibility(VISIBLE);
+            animate().cancel();
+            card.animate().cancel();
+            card.setTranslationX(TvTokens.dpf(c, 32));
+            card.setTranslationY(0f);
+            card.setScaleX(1f);
+            card.setScaleY(1f);
+            animate().alpha(1f).setDuration(TvTokens.DURATION_MODAL).setInterpolator(TvTokens.EASE_TV).start();
+            card.animate().translationX(0f)
+                    .setDuration(TvTokens.DURATION_MODAL).setInterpolator(TvTokens.EASE_TV).start();
+        }
+    }
+
+    /** Centered Titanium Modal Dialog (for Context Menu, App Info, Room Picker). */
     public void show(Drawable appIcon, String title, String subtitle, List<KvRow> kvRows, List<Option> items, int initialIndex) {
-        show(appIcon, title, subtitle, kvRows, items, initialIndex, 520, "Fine");
+        show(appIcon, title, subtitle, kvRows, items, initialIndex, 520, I18n.btnDone(getContext()));
     }
 
     public void show(Drawable appIcon, String title, String subtitle, List<KvRow> kvRows, List<Option> items,
                      int initialIndex, int widthDp, String closeLabel) {
         Context c = getContext();
-        LayoutParams clp = (LayoutParams) card.getLayoutParams();
-        clp.width = TvTokens.dp(c, widthDp);
-        card.setLayoutParams(clp);
+        applyCardMode(false, widthDp);
         closePill.setText(closeLabel);
 
         titleView.setText(title);
@@ -299,6 +442,10 @@ public final class SheetDialog extends FrameLayout {
             setVisibility(VISIBLE);
             animate().cancel();
             card.animate().cancel();
+            card.setTranslationX(0f);
+            card.setTranslationY(TvTokens.dpf(c, 8));
+            card.setScaleX(0.97f);
+            card.setScaleY(0.97f);
             animate().alpha(1f).setDuration(TvTokens.DURATION_MODAL).setInterpolator(TvTokens.EASE_TV).start();
             card.animate().translationY(0f).scaleX(1f).scaleY(1f)
                     .setDuration(TvTokens.DURATION_MODAL).setInterpolator(TvTokens.EASE_TV).start();
@@ -308,9 +455,7 @@ public final class SheetDialog extends FrameLayout {
     public void showCustom(Drawable appIcon, String title, String subtitle, View customView,
                            int widthDp, String closeLabel) {
         Context c = getContext();
-        LayoutParams clp = (LayoutParams) card.getLayoutParams();
-        clp.width = TvTokens.dp(c, widthDp);
-        card.setLayoutParams(clp);
+        applyCardMode(false, widthDp);
         closePill.setText(closeLabel);
 
         titleView.setText(title);
@@ -334,7 +479,6 @@ public final class SheetDialog extends FrameLayout {
         kvContainer.setVisibility(GONE);
         options.clear();
         optionViews.clear();
-        rowDividers.clear();
         listContainer.removeAllViews();
         scroller.setVisibility(GONE);
 
@@ -354,6 +498,10 @@ public final class SheetDialog extends FrameLayout {
             setVisibility(VISIBLE);
             animate().cancel();
             card.animate().cancel();
+            card.setTranslationX(0f);
+            card.setTranslationY(TvTokens.dpf(c, 8));
+            card.setScaleX(0.97f);
+            card.setScaleY(0.97f);
             animate().alpha(1f).setDuration(TvTokens.DURATION_MODAL).setInterpolator(TvTokens.EASE_TV).start();
             card.animate().translationY(0f).scaleX(1f).scaleY(1f)
                     .setDuration(TvTokens.DURATION_MODAL).setInterpolator(TvTokens.EASE_TV).start();
@@ -363,10 +511,10 @@ public final class SheetDialog extends FrameLayout {
     private void setClosePillFocused(boolean focused) {
         Context c = getContext();
         GradientDrawable cpBg = new GradientDrawable();
-        cpBg.setColor(TvTokens.SURFACE_2);
+        cpBg.setColor(focused ? TvTokens.SURFACE_3 : TvTokens.SURFACE_2);
         cpBg.setCornerRadius(TvTokens.dpf(c, 8));
-        cpBg.setStroke(TvTokens.dp(c, focused ? 1.5f : 1f),
-                focused ? TvTokens.FOCUS_RING : TvTokens.BORDER_HAIRLINE);
+        cpBg.setStroke(TvTokens.dp(c, focused ? 1.8f : 1f),
+                focused ? TvTokens.FOCUS_RING : TvTokens.BORDER_STRONG);
         closePill.setBackground(cpBg);
         closePill.setTextColor(focused ? TvTokens.TEXT_PRIMARY : TvTokens.TEXT_SECONDARY);
     }
@@ -376,15 +524,15 @@ public final class SheetDialog extends FrameLayout {
         cell.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(TvTokens.SURFACE_2);
-        bg.setCornerRadius(TvTokens.dpf(c, 8));
+        bg.setCornerRadius(TvTokens.dpf(c, 10));
         bg.setStroke(TvTokens.dp(c, 1), TvTokens.BORDER_HAIRLINE);
         cell.setBackground(bg);
-        cell.setPadding(TvTokens.dp(c, 12), TvTokens.dp(c, 10), TvTokens.dp(c, 12), TvTokens.dp(c, 10));
+        cell.setPadding(TvTokens.dp(c, 14), TvTokens.dp(c, 10), TvTokens.dp(c, 14), TvTokens.dp(c, 10));
 
         TextView lbl = new TextView(c);
         lbl.setText(r.label.toUpperCase());
         lbl.setTextColor(TvTokens.TEXT_TERTIARY);
-        lbl.setTypeface(TvTokens.FONT_MEDIUM);
+        lbl.setTypeface(TvTokens.FONT_MONO);
         lbl.setTextSize(10f);
         lbl.setLetterSpacing(0.08f);
         cell.addView(lbl);
@@ -393,7 +541,7 @@ public final class SheetDialog extends FrameLayout {
         val.setText(r.value);
         val.setTextColor(TvTokens.TEXT_PRIMARY);
         val.setTypeface(r.mono ? TvTokens.FONT_MONO : TvTokens.FONT_MEDIUM);
-        val.setTextSize(r.mono ? 11f : 13f);
+        val.setTextSize(r.mono ? 11.5f : 13.5f);
         val.setSingleLine(true);
         val.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(
@@ -407,33 +555,60 @@ public final class SheetDialog extends FrameLayout {
         Context c = getContext();
         options.clear();
         optionViews.clear();
-        rowDividers.clear();
         listContainer.removeAllViews();
         if (items != null) options.addAll(items);
 
         for (int i = 0; i < options.size(); i++) {
             final Option opt = options.get(i);
             final int idx = i;
+
+            // Optional section group label (e.g. SISTEMA / DISPLAY E ASPETTO / ATTIVE)
+            if (opt.sectionLabel != null && opt.sectionLabel.length() > 0) {
+                TextView grp = new TextView(c);
+                grp.setText(opt.sectionLabel);
+                grp.setTextColor(TvTokens.TEXT_TERTIARY);
+                grp.setTypeface(TvTokens.FONT_MONO_MED);
+                grp.setTextSize(10.5f);
+                grp.setLetterSpacing(0.12f);
+                LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(
+                        LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+                glp.topMargin = i == 0 ? 0 : TvTokens.dp(c, 16);
+                glp.bottomMargin = TvTokens.dp(c, 8);
+                glp.leftMargin = TvTokens.dp(c, 2);
+                listContainer.addView(grp, glp);
+            }
+
             LinearLayout row = new LinearLayout(c);
             row.setFocusable(false);
             row.setFocusableInTouchMode(false);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(TvTokens.dp(c, 14), TvTokens.dp(c, 11), TvTokens.dp(c, 14), TvTokens.dp(c, 11));
+            row.setPadding(TvTokens.dp(c, 14), TvTokens.dp(c, 12), TvTokens.dp(c, 14), TvTokens.dp(c, 12));
 
-            // Flat, borderless row by default — only the focused row lifts into a pill
             GradientDrawable rbg = new GradientDrawable();
             rbg.setColor(0x00000000);
             rbg.setCornerRadius(TvTokens.dpf(c, 10));
-            rbg.setStroke(0, 0x00000000);
+            rbg.setStroke(TvTokens.dp(c, 1), TvTokens.BORDER_HAIRLINE);
             row.setBackground(rbg);
 
+            // 40dp Icon Box matching redesigned .sheet-row-icon
             if (opt.iconId != 0) {
+                FrameLayout iconWrap = new FrameLayout(c);
+                GradientDrawable iwb = new GradientDrawable();
+                iwb.setColor(opt.isDanger ? TvTokens.STATUS_DANGER_BG : TvTokens.SURFACE_2);
+                iwb.setCornerRadius(TvTokens.dpf(c, 6));
+                iwb.setStroke(TvTokens.dp(c, 1), opt.isDanger ? TvTokens.STATUS_DANGER_BORDER : TvTokens.BORDER_HAIRLINE);
+                iconWrap.setBackground(iwb);
+
                 int iconColor = opt.isDanger ? TvTokens.STATUS_ERR : TvTokens.TEXT_SECONDARY;
                 View iv = TvIcons.iconView(c, opt.iconId, iconColor, 18);
-                LinearLayout.LayoutParams ilp = (LinearLayout.LayoutParams) iv.getLayoutParams();
-                ilp.rightMargin = TvTokens.dp(c, 14);
-                row.addView(iv, ilp);
+                FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(TvTokens.dp(c, 18), TvTokens.dp(c, 18));
+                ilp.gravity = Gravity.CENTER;
+                iconWrap.addView(iv, ilp);
+
+                LinearLayout.LayoutParams iwlp = new LinearLayout.LayoutParams(TvTokens.dp(c, 38), TvTokens.dp(c, 38));
+                iwlp.rightMargin = TvTokens.dp(c, 14);
+                row.addView(iconWrap, iwlp);
             }
 
             LinearLayout textCol = new LinearLayout(c);
@@ -441,8 +616,8 @@ public final class SheetDialog extends FrameLayout {
             TextView t = new TextView(c);
             t.setText(opt.title);
             t.setTextColor(opt.isDanger ? TvTokens.STATUS_ERR : TvTokens.TEXT_PRIMARY);
-            t.setTypeface(TvTokens.FONT_MEDIUM);
-            t.setTextSize(14.5f);
+            t.setTypeface(TvTokens.FONT_DISPLAY_SEMI);
+            t.setTextSize(15f);
             t.setSingleLine(true);
             t.setEllipsize(TextUtils.TruncateAt.END);
             textCol.addView(t);
@@ -452,43 +627,59 @@ public final class SheetDialog extends FrameLayout {
                 sub.setText(opt.subtitle);
                 sub.setTextColor(TvTokens.TEXT_TERTIARY);
                 sub.setTypeface(TvTokens.FONT_REGULAR);
-                sub.setTextSize(11.5f);
+                sub.setTextSize(12f);
                 sub.setSingleLine(true);
                 sub.setEllipsize(TextUtils.TruncateAt.END);
                 LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
                         LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
-                slp.topMargin = TvTokens.dp(c, 1.5f);
+                slp.topMargin = TvTokens.dp(c, 2);
                 textCol.addView(sub, slp);
             }
             row.addView(textCol, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
 
             if (opt.isToggle) {
-                // Sleek native TV sliding switch instead of loud solid-white capsule pills
-                int trackW = TvTokens.dp(c, 38);
-                int trackH = TvTokens.dp(c, 22);
+                // Silent Luxury Switch (ON/OFF mono label + 44x24 sliding track)
+                LinearLayout swWrap = new LinearLayout(c);
+                swWrap.setOrientation(LinearLayout.HORIZONTAL);
+                swWrap.setGravity(Gravity.CENTER_VERTICAL);
+
+                TextView st = new TextView(c);
+                st.setText(opt.toggleOn ? "ON" : "OFF");
+                st.setTextColor(opt.toggleOn ? TvTokens.TEXT_PRIMARY : TvTokens.TEXT_TERTIARY);
+                st.setTypeface(TvTokens.FONT_MONO);
+                st.setTextSize(10.5f);
+                LinearLayout.LayoutParams stlp = new LinearLayout.LayoutParams(
+                        LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+                stlp.rightMargin = TvTokens.dp(c, 8);
+                swWrap.addView(st, stlp);
+
+                int trackW = TvTokens.dp(c, 44);
+                int trackH = TvTokens.dp(c, 24);
                 int thumbSize = TvTokens.dp(c, 16);
                 int pad = TvTokens.dp(c, 3);
 
                 FrameLayout track = new FrameLayout(c);
                 GradientDrawable tbg = new GradientDrawable();
-                tbg.setColor(opt.toggleOn ? TvTokens.ACCENT : TvTokens.SURFACE_3);
+                tbg.setColor(opt.toggleOn ? TvTokens.ACCENT : TvTokens.SURFACE_2);
                 tbg.setCornerRadius(trackH / 2f);
-                tbg.setStroke(opt.toggleOn ? 0 : TvTokens.dp(c, 1), TvTokens.BORDER_SUBTLE);
+                tbg.setStroke(TvTokens.dp(c, 1), opt.toggleOn ? TvTokens.ACCENT : TvTokens.BORDER_STRONG);
                 track.setBackground(tbg);
 
                 View thumb = new View(c);
                 GradientDrawable thBg = new GradientDrawable();
                 thBg.setShape(GradientDrawable.OVAL);
-                thBg.setColor(opt.toggleOn ? TvTokens.BG_CANVAS : TvTokens.TEXT_SECONDARY);
+                thBg.setColor(opt.toggleOn ? TvTokens.TEXT_INVERSE : TvTokens.TEXT_TERTIARY);
                 thumb.setBackground(thBg);
                 FrameLayout.LayoutParams thLp = new FrameLayout.LayoutParams(thumbSize, thumbSize);
                 thLp.gravity = Gravity.CENTER_VERTICAL | (opt.toggleOn ? Gravity.END : Gravity.START);
                 thLp.setMargins(pad, 0, pad, 0);
                 track.addView(thumb, thLp);
 
-                LinearLayout.LayoutParams trLp = new LinearLayout.LayoutParams(trackW, trackH);
-                trLp.leftMargin = TvTokens.dp(c, 12);
-                row.addView(track, trLp);
+                swWrap.addView(track, new LinearLayout.LayoutParams(trackW, trackH));
+                LinearLayout.LayoutParams swLp = new LinearLayout.LayoutParams(
+                        LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+                swLp.leftMargin = TvTokens.dp(c, 10);
+                row.addView(swWrap, swLp);
             } else {
                 if (opt.dotColor != 0) {
                     View dot = new View(c);
@@ -505,8 +696,8 @@ public final class SheetDialog extends FrameLayout {
                     TextView val = new TextView(c);
                     val.setText(opt.value);
                     val.setTextColor(TvTokens.TEXT_SECONDARY);
-                    val.setTypeface(TvTokens.FONT_REGULAR);
-                    val.setTextSize(13f);
+                    val.setTypeface(TvTokens.FONT_MONO);
+                    val.setTextSize(11.5f);
                     val.setSingleLine(true);
                     LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(
                             LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
@@ -522,20 +713,11 @@ public final class SheetDialog extends FrameLayout {
                 }
             });
 
-            listContainer.addView(row, new LinearLayout.LayoutParams(
-                    LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+            LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+                    LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+            rowLp.bottomMargin = TvTokens.dp(c, 8);
+            listContainer.addView(row, rowLp);
             optionViews.add(row);
-
-            if (i < options.size() - 1) {
-                View sep = new View(c);
-                sep.setBackgroundColor(TvTokens.BORDER_HAIRLINE);
-                LinearLayout.LayoutParams sepLp = new LinearLayout.LayoutParams(
-                        LayoutParams.MATCH_PARENT, TvTokens.dp(c, 1));
-                sepLp.leftMargin = TvTokens.dp(c, opt.iconId != 0 ? 46 : 14);
-                sepLp.rightMargin = TvTokens.dp(c, 14);
-                listContainer.addView(sep, sepLp);
-                rowDividers.add(sep);
-            }
         }
         setFocusedIndex(index);
     }
@@ -544,21 +726,19 @@ public final class SheetDialog extends FrameLayout {
         if (optionViews.isEmpty()) return;
         focusedIndex = Math.max(0, Math.min(index, optionViews.size() - 1));
         Context c = getContext();
+        counterPill.setText((focusedIndex + 1) + " / " + options.size());
         for (int i = 0; i < optionViews.size(); i++) {
             boolean f = i == focusedIndex;
+            Option opt = options.get(i);
             LinearLayout row = optionViews.get(i);
             GradientDrawable rbg = (GradientDrawable) row.getBackground();
-            rbg.setColor(f ? TvTokens.SURFACE_2 : 0x00000000);
-            rbg.setStroke(f ? TvTokens.dp(c, 1.5f) : 0,
-                    f ? TvTokens.FOCUS_RING : 0x00000000);
-            row.animate().scaleX(f ? 1.012f : 1f).scaleY(f ? 1.012f : 1f)
-                    .setDuration(150L).setInterpolator(TvTokens.EASE_TV).start();
-            row.setElevation(f ? TvTokens.dpf(c, 6) : 0f);
-        }
-        // Hide dividers touching the focused row so the focus highlight floats cleanly
-        for (int i = 0; i < rowDividers.size(); i++) {
-            boolean hide = i == focusedIndex || i == focusedIndex - 1;
-            rowDividers.get(i).setAlpha(hide ? 0f : 1f);
+            if (f) {
+                rbg.setColor(TvTokens.SURFACE_3);
+                rbg.setStroke(TvTokens.dp(c, 1.8f), opt.isDanger ? TvTokens.STATUS_ERR : TvTokens.FOCUS_RING);
+            } else {
+                rbg.setColor(0x00000000);
+                rbg.setStroke(TvTokens.dp(c, 1f), TvTokens.BORDER_HAIRLINE);
+            }
         }
         scrollToFocused(true);
     }
@@ -571,7 +751,7 @@ public final class SheetDialog extends FrameLayout {
                 if (scroller == null) return;
                 int vh = scroller.getHeight();
                 if (vh <= 0) return;
-                int pad = TvTokens.dp(getContext(), 16);
+                int pad = TvTokens.dp(getContext(), 20);
                 int top = target.getTop() - pad;
                 int bottom = target.getBottom() + pad;
                 int sy = scroller.getScrollY();
@@ -608,8 +788,13 @@ public final class SheetDialog extends FrameLayout {
         open = false;
         animate().cancel();
         card.animate().cancel();
-        card.animate().translationY(TvTokens.dpf(getContext(), 8)).scaleX(0.97f).scaleY(0.97f)
-                .setDuration(TvTokens.DURATION_EXIT).setInterpolator(TvTokens.EASE_EXIT).start();
+        if (sideSheetMode) {
+            card.animate().translationX(TvTokens.dpf(getContext(), 32))
+                    .setDuration(TvTokens.DURATION_EXIT).setInterpolator(TvTokens.EASE_EXIT).start();
+        } else {
+            card.animate().translationY(TvTokens.dpf(getContext(), 8)).scaleX(0.97f).scaleY(0.97f)
+                    .setDuration(TvTokens.DURATION_EXIT).setInterpolator(TvTokens.EASE_EXIT).start();
+        }
         animate().alpha(0f).setDuration(TvTokens.DURATION_EXIT).setInterpolator(TvTokens.EASE_EXIT)
                 .withEndAction(new Runnable() {
                     @Override public void run() {
