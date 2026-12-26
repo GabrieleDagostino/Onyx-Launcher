@@ -815,16 +815,34 @@ public class SetupActivity extends Activity {
 
     private void showComputerSetupDialog() {
         String ip = PlatformDetector.getLocalIpAddress();
-        TvSetup.dialog(this, I18n.dlgPcSetupFireTitle(this),
-                I18n.dlgPcSetupFireMsg(this, ip, SetupScript.COMMAND, FastHome.COMMAND),
-                null, null);
+        TvSetup.showAdbCommandsDialog(this,
+                I18n.dlgPcSetupFireTitle(this),
+                I18n.actPcCmdsDesc(this),
+                new String[]{
+                        "# 1. Connect to TV",
+                        "# 2. Grant permissions & setup",
+                        "# 3. Start Instant Home (optional)"
+                },
+                new String[]{
+                        "adb connect " + ip + ":5555",
+                        SetupScript.COMMAND,
+                        FastHome.COMMAND
+                });
     }
 
     private void showComputerUndoDialog() {
         String ip = PlatformDetector.getLocalIpAddress();
-        TvSetup.dialog(this, I18n.dlgPcUndoFireTitle(this),
-                I18n.dlgPcRunCmd(this, ip, UndoSetup.COMMAND),
-                null, null);
+        TvSetup.showAdbCommandsDialog(this,
+                I18n.dlgPcUndoFireTitle(this),
+                I18n.actUndoFireDesc(this),
+                new String[]{
+                        "# 1. Connect to TV",
+                        "# 2. Restore original Amazon Home"
+                },
+                new String[]{
+                        "adb connect " + ip + ":5555",
+                        UndoSetup.COMMAND
+                });
     }
 
     @Override

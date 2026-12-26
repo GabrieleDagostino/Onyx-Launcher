@@ -21,10 +21,24 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.util.Log;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.GradientDrawable;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import it.minimal.tvlauncher.data.PlatformDetector;
+import it.minimal.tvlauncher.ui.TvIcons;
+import it.minimal.tvlauncher.ui.TvTokens;
 
 import java.net.NetworkInterface;
 import java.util.ArrayList;
@@ -383,5 +397,171 @@ public final class TvSetup {
             message.setGravity(Gravity.START);
             message.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
         }
+    }
+
+    /**
+     * Redesigned Onyx Silent Luxury Titanium ADB Commands Modal (matches dialog-adb from redesign).
+     * Pairs of {comment, command} lines rendered in a crisp #0B0D10 monospace terminal box.
+     */
+    public static void showAdbCommandsDialog(final Activity activity, String title, String description, String[] comments, String[] commands) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+        final android.app.Dialog dlg = new android.app.Dialog(activity);
+        dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        if (dlg.getWindow() != null) {
+            dlg.getWindow().setBackgroundDrawable(new ColorDrawable(0x00000000));
+            dlg.getWindow().setDimAmount(0.82f);
+        }
+
+        int screenW = activity.getResources().getDisplayMetrics().widthPixels;
+        int modalW = Math.min(TvTokens.dp(activity, 740), Math.round(screenW * 0.90f));
+
+        LinearLayout card = new LinearLayout(activity);
+        card.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable cardBg = new GradientDrawable();
+        cardBg.setColor(TvTokens.SURFACE_1);
+        cardBg.setCornerRadius(TvTokens.dpf(activity, 14));
+        cardBg.setStroke(TvTokens.dp(activity, 1), TvTokens.BORDER_STRONG);
+        card.setBackground(cardBg);
+
+        // Header
+        LinearLayout header = new LinearLayout(activity);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(TvTokens.dp(activity, 24), TvTokens.dp(activity, 20), TvTokens.dp(activity, 24), TvTokens.dp(activity, 16));
+
+        FrameLayout iconWrap = new FrameLayout(activity);
+        GradientDrawable iwb = new GradientDrawable();
+        iwb.setColor(TvTokens.SURFACE_2);
+        iwb.setCornerRadius(TvTokens.dpf(activity, 8));
+        iwb.setStroke(TvTokens.dp(activity, 1), TvTokens.BORDER_HAIRLINE);
+        iconWrap.setBackground(iwb);
+        View ico = TvIcons.iconView(activity, TvIcons.INFO, TvTokens.TEXT_SECONDARY, 20);
+        FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(TvTokens.dp(activity, 20), TvTokens.dp(activity, 20));
+        ilp.gravity = Gravity.CENTER;
+        iconWrap.addView(ico, ilp);
+        LinearLayout.LayoutParams iwlp = new LinearLayout.LayoutParams(TvTokens.dp(activity, 42), TvTokens.dp(activity, 42));
+        iwlp.rightMargin = TvTokens.dp(activity, 14);
+        header.addView(iconWrap, iwlp);
+
+        LinearLayout titleCol = new LinearLayout(activity);
+        titleCol.setOrientation(LinearLayout.VERTICAL);
+        TextView titleView = new TextView(activity);
+        titleView.setText(title);
+        titleView.setTextColor(TvTokens.TEXT_PRIMARY);
+        titleView.setTypeface(TvTokens.FONT_DISPLAY_BOLD);
+        titleView.setTextSize(20f);
+        titleCol.addView(titleView);
+
+        String ip = PlatformDetector.getLocalIpAddress();
+        TextView subView = new TextView(activity);
+        subView.setText(PlatformDetector.deviceLabel() + " · " + ip + ":5555");
+        subView.setTextColor(TvTokens.TEXT_TERTIARY);
+        subView.setTypeface(TvTokens.FONT_MONO);
+        subView.setTextSize(12f);
+        LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        subLp.topMargin = TvTokens.dp(activity, 2);
+        titleCol.addView(subView, subLp);
+        header.addView(titleCol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        card.addView(header);
+
+        // Header divider
+        View hDiv = new View(activity);
+        hDiv.setBackgroundColor(TvTokens.BORDER_HAIRLINE);
+        card.addView(hDiv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, TvTokens.dp(activity, 1)));
+
+        // Body
+        LinearLayout body = new LinearLayout(activity);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(TvTokens.dp(activity, 24), TvTokens.dp(activity, 18), TvTokens.dp(activity, 24), TvTokens.dp(activity, 18));
+
+        if (description != null && description.length() > 0) {
+            TextView descView = new TextView(activity);
+            descView.setText(description);
+            descView.setTextColor(TvTokens.TEXT_SECONDARY);
+            descView.setTypeface(TvTokens.FONT_REGULAR);
+            descView.setTextSize(13.5f);
+            descView.setLineSpacing(TvTokens.dpf(activity, 3), 1f);
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            dlp.bottomMargin = TvTokens.dp(activity, 14);
+            body.addView(descView, dlp);
+        }
+
+        // Terminal code block (#0B0D10)
+        SpannableStringBuilder ssb = new SpannableStringBuilder();
+        int count = Math.max(comments != null ? comments.length : 0, commands != null ? commands.length : 0);
+        for (int i = 0; i < count; i++) {
+            if (i > 0) ssb.append("\n\n");
+            if (comments != null && i < comments.length && comments[i] != null && comments[i].length() > 0) {
+                int start = ssb.length();
+                ssb.append(comments[i]).append("\n");
+                ssb.setSpan(new ForegroundColorSpan(TvTokens.TEXT_TERTIARY), start, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            if (commands != null && i < commands.length && commands[i] != null) {
+                int start = ssb.length();
+                ssb.append(commands[i]);
+                ssb.setSpan(new ForegroundColorSpan(TvTokens.TEXT_PRIMARY), start, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+        }
+
+        TextView codeView = new TextView(activity);
+        codeView.setText(ssb);
+        codeView.setTypeface(TvTokens.FONT_MONO);
+        codeView.setTextSize(12f);
+        codeView.setLineSpacing(TvTokens.dpf(activity, 4), 1f);
+        codeView.setTextIsSelectable(true);
+        GradientDrawable codeBg = new GradientDrawable();
+        codeBg.setColor(TvTokens.BG_CANVAS);
+        codeBg.setCornerRadius(TvTokens.dpf(activity, 10));
+        codeBg.setStroke(TvTokens.dp(activity, 1), TvTokens.BORDER_STRONG);
+        codeView.setBackground(codeBg);
+        codeView.setPadding(TvTokens.dp(activity, 18), TvTokens.dp(activity, 16), TvTokens.dp(activity, 18), TvTokens.dp(activity, 16));
+        body.addView(codeView, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        card.addView(body);
+
+        // Footer divider
+        View fDiv = new View(activity);
+        fDiv.setBackgroundColor(TvTokens.BORDER_HAIRLINE);
+        card.addView(fDiv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, TvTokens.dp(activity, 1)));
+
+        // Footer actions (inverted Ice Titanium Close button)
+        LinearLayout footer = new LinearLayout(activity);
+        footer.setOrientation(LinearLayout.HORIZONTAL);
+        footer.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        footer.setPadding(TvTokens.dp(activity, 24), TvTokens.dp(activity, 14), TvTokens.dp(activity, 24), TvTokens.dp(activity, 18));
+
+        TextView closeBtn = new TextView(activity);
+        closeBtn.setText(I18n.labelClose(activity));
+        closeBtn.setTextColor(TvTokens.TEXT_INVERSE);
+        closeBtn.setTypeface(TvTokens.FONT_DISPLAY_SEMI);
+        closeBtn.setTextSize(14f);
+        GradientDrawable btnBg = new GradientDrawable();
+        btnBg.setColor(TvTokens.ACCENT);
+        btnBg.setCornerRadius(TvTokens.dpf(activity, 10));
+        btnBg.setStroke(TvTokens.dp(activity, 2), TvTokens.FOCUS_RING);
+        closeBtn.setBackground(btnBg);
+        closeBtn.setPadding(TvTokens.dp(activity, 22), TvTokens.dp(activity, 10), TvTokens.dp(activity, 22), TvTokens.dp(activity, 10));
+        closeBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { dlg.dismiss(); }
+        });
+        footer.addView(closeBtn);
+        card.addView(footer);
+
+        dlg.setContentView(card, new ViewGroup.LayoutParams(modalW, ViewGroup.LayoutParams.WRAP_CONTENT));
+        dlg.setOnKeyListener(new DialogInterface.OnKeyListener() {
+            @Override public boolean onKey(DialogInterface d, int keyCode, KeyEvent event) {
+                if (event.getAction() == KeyEvent.ACTION_DOWN
+                        && (keyCode == KeyEvent.KEYCODE_BACK
+                        || keyCode == KeyEvent.KEYCODE_DPAD_CENTER
+                        || keyCode == KeyEvent.KEYCODE_ENTER)) {
+                    dlg.dismiss();
+                    return true;
+                }
+                return false;
+            }
+        });
+        dlg.show();
     }
 }
