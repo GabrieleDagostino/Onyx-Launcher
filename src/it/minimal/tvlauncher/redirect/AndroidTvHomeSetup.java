@@ -428,15 +428,31 @@ public final class AndroidTvHomeSetup {
 
     public static void showComputerSetupDialog(Activity a) {
         String ip = PlatformDetector.getLocalIpAddress();
-        TvSetup.dialog(a, I18n.dlgPcSetupAtvTitle(a),
-                I18n.dlgPcRunCmd(a, ip, SETUP_COMMAND),
-                null, null);
+        TvSetup.showAdbCommandsDialog(a,
+                I18n.dlgPcSetupAtvTitle(a),
+                I18n.actPcCmdsDesc(a),
+                new String[]{
+                        "# 1. Connect to TV",
+                        "# 2. Apply Onyx Launcher as default Home"
+                },
+                new String[]{
+                        "adb connect " + ip + ":5555",
+                        SETUP_COMMAND
+                });
     }
 
     public static void showComputerUndoDialog(Activity a) {
         String ip = PlatformDetector.getLocalIpAddress();
-        TvSetup.dialog(a, I18n.dlgPcUndoAtvTitle(a),
-                I18n.dlgPcRunCmd(a, ip, UNDO_COMMAND),
-                null, null);
+        TvSetup.showAdbCommandsDialog(a,
+                I18n.dlgPcUndoAtvTitle(a),
+                I18n.actAtvRestoreDesc(a),
+                new String[]{
+                        "# 1. Connect to TV",
+                        "# 2. Restore original Android TV launcher"
+                },
+                new String[]{
+                        "adb connect " + ip + ":5555",
+                        UNDO_COMMAND
+                });
     }
 }
