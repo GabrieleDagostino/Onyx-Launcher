@@ -11,15 +11,19 @@
 
 ## Screenshots
 
-Captured live on a **Xiaomi TV F2 55" (`AFTANNA0`, Fire OS 7.7.1.8)**:
+Captured live on a **Xiaomi TV F2 55" (`AFTANNA0`, Fire OS 7.7.1.8)** and **Xiaomi MiTV-MOOQ1 (Android TV 10)**:
 
 | Home Rail (Custom Vector Cards) | Splash Screen |
 | :---: | :---: |
 | ![Home Screen](docs/screenshots/home.png) | ![Splash Screen](docs/screenshots/splash.png) |
 
-| Launcher Settings | All Apps Drawer |
+| Minimal Setup (Onboarding) | Launcher Settings |
 | :---: | :---: |
-| ![Launcher Settings](docs/screenshots/settings.png) | ![All Apps](docs/screenshots/all-apps.png) |
+| ![Minimal Setup](docs/screenshots/setup.png) | ![Launcher Settings](docs/screenshots/settings.png) |
+
+| All Apps Drawer | Inputs / HDMI |
+| :---: | :---: |
+| ![All Apps](docs/screenshots/all-apps.png) | ![Inputs / HDMI](docs/screenshots/inputs.png) |
 
 ---
 
