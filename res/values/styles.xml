@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tema base del launcher post-splash -->
+    <style name="Theme.OnyxLauncher" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/onyx_ground</item>
+        <item name="android:colorBackground">@color/onyx_ground</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowIsTranslucent">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+
+    <!-- Tema di avvio anti-flicker (Frame 0 Matte Onyx + segno O × statico) -->
+    <style name="Theme.OnyxLauncher.Splash" parent="Theme.OnyxLauncher">
+        <item name="android:windowBackground">@drawable/splash_background</item>
+    </style>
+</resources>

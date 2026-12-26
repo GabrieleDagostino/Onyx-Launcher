@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Onyx Launcher</string>
+    <string name="service_desc">Reindirizza il tasto Home verso Onyx Launcher senza disabilitare il launcher originale Amazon.</string>
+</resources>

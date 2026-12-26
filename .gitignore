@@ -1,0 +1,10 @@
+build/
+backups/
+*.keystore
+*.jks
+*.apk
+*.idsig
+.idea/
+*.iml
+.DS_Store
+Thumbs.db

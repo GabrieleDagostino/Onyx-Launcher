@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android"
+    android:opacity="opaque">
+
+    <!-- Frame 0 puro Matte Onyx: zero flash e nessuna sovrapposizione con l'animazione O × -->
+    <item android:drawable="@color/onyx_ground" />
+</layer-list>

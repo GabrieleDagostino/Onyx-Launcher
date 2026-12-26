@@ -1,0 +1,55 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+
+    <!-- Fondo Matte Onyx -->
+    <path android:fillColor="#0B0D10" android:pathData="M0,0h320v180h-320z" />
+    <path android:strokeColor="#1E2530" android:strokeWidth="1.5" android:pathData="M0.75,0.75h318.5v178.5h-318.5z" />
+
+    <!-- Segno O × centrato a sinistra in safe area -->
+    <group
+        android:translateX="26"
+        android:translateY="35"
+        android:scaleX="0.86"
+        android:scaleY="0.86">
+        <path
+            android:strokeColor="#E4ECF5"
+            android:strokeWidth="9"
+            android:pathData="M37,40.5 A23.5,23.5 0 1,0 37,87.5 A23.5,23.5 0 1,0 37,40.5" />
+        <path
+            android:strokeColor="#E4ECF5"
+            android:strokeWidth="9"
+            android:strokeLineCap="butt"
+            android:pathData="M84,48 L116,80 M116,48 L84,80" />
+    </group>
+
+    <!-- Divisore verticale essenziale -->
+    <path android:strokeColor="#262F3D" android:strokeWidth="1.25" android:pathData="M146,66 L146,114" />
+
+    <!-- Wordmark vettoriale ONYX -->
+    <group android:translateX="164" android:translateY="70">
+        <!-- O -->
+        <path
+            android:strokeColor="#E4ECF5"
+            android:strokeWidth="4.2"
+            android:pathData="M12,2.1 A9.9,9.9 0 1,0 12,21.9 A9.9,9.9 0 1,0 12,2.1" />
+        <!-- N -->
+        <path android:fillColor="#E4ECF5" android:pathData="M34,0 h4.6 l12.8,16.4 V0 h4.6 v24 h-4.5 L38.6,7.6 V24 H34 Z" />
+        <!-- Y -->
+        <path android:fillColor="#E4ECF5" android:pathData="M66,0 h5.2 l6.3,10.6 L83.8,0 h5.2 l-9.2,14.8 V24 h-4.6 v-9.2 Z" />
+        <!-- X -->
+        <path android:fillColor="#E4ECF5" android:pathData="M97,0 h5.4 l6.1,8.8 L114.6,0 h5.4 l-8.6,12 L120.4,24 h-5.4 l-6.5,-9.2 L102,24 h-5.4 l9,-12 Z" />
+    </group>
+
+    <!-- Sottotitolo vettoriale LAUNCHER -->
+    <group android:translateX="165" android:translateY="106">
+        <path
+            android:strokeColor="#9AA9BC"
+            android:strokeWidth="1.25"
+            android:strokeLineCap="butt"
+            android:strokeLineJoin="miter"
+            android:pathData="M0,0 V7.5 H5.5 M14.5,7.5 L17.75,0 L21,7.5 M15.6,5.2 H19.9 M30,0 V4.8 A3,2.7 0 0,0 36,4.8 V0 M45.5,7.5 V0 L51.5,7.5 V0 M67,1.3 C65.8,0.3 64.2,0 62.9,0.5 C61.3,1.2 60.6,2.4 60.6,3.75 C60.6,5.1 61.3,6.3 62.9,7 C64.2,7.5 65.8,7.2 67,6.2 M76,0 V7.5 M82,0 V7.5 M76,3.75 H82 M96.5,0 H91 V7.5 H96.5 M91,3.75 H95.5 M106,7.5 V0 H110.2 C111.7,0 112.6,0.9 112.6,2.1 C112.6,3.3 111.7,4.2 110.2,4.2 H106 M109.6,4.2 L112.8,7.5" />
+    </group>
+</vector>
