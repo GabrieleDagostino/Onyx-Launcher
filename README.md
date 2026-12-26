@@ -7,6 +7,8 @@
 ![Android TV](https://img.shields.io/badge/Android%20TV-Compatible-1C212B.svg)
 ![Languages](https://img.shields.io/badge/i18n-IT%20%7C%20EN%20%7C%20FR%20%7C%20ES-5D86E5.svg)
 
+**Official Website:** [https://onyx-launcher-website.vercel.app/](https://onyx-launcher-website.vercel.app/)
+
 ---
 
 ## Screenshots
@@ -63,7 +65,7 @@ adb install -r OnyxLauncher.apk
 Open **Onyx Launcher** on your TV. You have two options:
 
 - **Option A — Directly on the TV (no PC required after install):**
-  Select **Setup automatico sulla TV** inside the onboarding screen, accept the local loopback VPN prompt (no internet traffic leaves the TV), and tick **Always allow** on the USB debugging dialog.
+  Select **Automatic setup on TV (Recommended)** inside the onboarding screen, accept the local loopback VPN prompt (no internet traffic leaves the TV), and tick **Always allow** on the USB debugging dialog.
 - **Option B — One command from PC:**
   ```bash
   adb shell "content read --uri content://it.minimal.tvlauncher/setup | sh"
@@ -90,7 +92,7 @@ Open **Onyx Launcher** on your TV. You have two options:
 
 You can revert everything at any time without factory resetting:
 
-1. **Inside the app:** Open **Settings → Home Button Interception → Annulla setup e ripristina Home Amazon**.
+1. **Inside the app:** Open **Settings → Setup & Home Button → Undo setup and restore Amazon Home**.
 2. **From PC via ADB:**
    ```bash
    adb shell "content read --uri content://it.minimal.tvlauncher/undo | sh"
