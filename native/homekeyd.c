@@ -1120,7 +1120,24 @@ static int selftest(void) {
 
 static void finish(void) {
     if (hstate == H_PASS) key_out(hcopy, hcode, 0);
-    for (int i = 0; i < nrem; i++) if (rem[i].grabbed) ioctl(rem[i].fd, EVIOCGRAB, 0);
+    for (int i = 0; i < nrem; i++) {
+        if (rem[i].fd >= 0) {
+            if (rem[i].grabbed) ioctl(rem[i].fd, EVIOCGRAB, 0);
+            close(rem[i].fd);
+            rem[i].fd = -1;
+        }
+    }
+    nrem = 0;
+    for (int i = 0; i < ncopy; i++) {
+        if (copies[i].fd >= 0) { close(copies[i].fd); copies[i].fd = -1; }
+    }
+    ncopy = 0;
+    if (wfd >= 0) { close(wfd); wfd = -1; }
+    if (ino >= 0) { close(ino); ino = -1; }
+    if (lfd >= 0) { close(lfd); lfd = -1; }
+    for (int i = 0; i < MAXCLIENT; i++) {
+        if (cfd[i] >= 0) { close(cfd[i]); cfd[i] = -1; }
+    }
     unlink(PID_PATH);
     unlink(STATE_PATH);
     unlink(UID_PATH);
@@ -1209,10 +1226,20 @@ int main(int argc, char **argv) {
         for (int k = held - 1; r > 0 && k >= 0; k--) {
             short re = p[2 + MAXCLIENT + k].revents;
             if (!re || k >= nrem || rem[k].fd != p[2 + MAXCLIENT + k].fd) continue;
-            if (re & (POLLERR | POLLHUP | POLLNVAL)) { lose_remote(k, "remote gone"); continue; }
+            if (re & (POLLERR | POLLHUP | POLLNVAL)) {
+                lose_remote(k, "remote gone");
+                rescan_now = 0;
+                next_rescan = now_ms() + 1000;
+                continue;
+            }
             struct input_event evs[64];
             ssize_t n = read(rem[k].fd, evs, sizeof evs);
-            if (n < 0 && errno != EAGAIN) { lose_remote(k, "remote gone (read error)"); continue; }
+            if (n == 0 || (n < 0 && errno != EAGAIN)) {
+                lose_remote(k, n == 0 ? "remote gone (EOF)" : "remote gone (read error)");
+                rescan_now = 0;
+                next_rescan = now_ms() + 1000;
+                continue;
+            }
             for (int i = 0; i < n / (ssize_t)sizeof evs[0]; i++) handle(&rem[k], &evs[i]);
         }
         home_tick();

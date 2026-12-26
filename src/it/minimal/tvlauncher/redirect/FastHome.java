@@ -62,6 +62,7 @@ public final class FastHome {
     private static String lastBlocker;
     private static boolean netWaitSaid;
     private static volatile boolean connected;
+    private static volatile boolean sleeping;
     private static volatile Socket socket;
     private static volatile OutputStream helperOut;
     private static volatile String selfSent;
@@ -152,6 +153,23 @@ public final class FastHome {
             return false;
         } catch (Exception e) {
             return true;
+        }
+    }
+
+    public static void setSleeping(Context c, boolean isSleeping) {
+        sleeping = isSleeping;
+        if (isSleeping) {
+            synchronized (lock) {
+                if (app == null) app = c.getApplicationContext();
+                nextTry = 0;
+                retries = 0;
+                lock.notifyAll();
+            }
+            if (connected || socket != null) {
+                stop(c, "screen off");
+            }
+        } else {
+            ensure(c, "screen on");
         }
     }
 
@@ -269,9 +287,12 @@ public final class FastHome {
         for (;;) {
             Context c;
             synchronized (lock) { c = app; }
-            if (!wanted(c)) { idle(0); continue; }
+            if (!wanted(c) || sleeping) { idle(0); continue; }
             if (connect(c)) { idle(300); continue; }
-            if (!Prefs.instant(c)) { unpause(c, "helper not running"); continue; }
+            if (!Prefs.instant(c) || sleeping) {
+                if (!Prefs.instant(c)) unpause(c, "helper not running");
+                continue;
+            }
             String reason;
             synchronized (lock) {
                 if (starting) { idleLocked(500); continue; }
@@ -397,6 +418,11 @@ public final class FastHome {
         if (released) {
             unpause(c, "Back held for 10 seconds");
             releasedByBack(c);
+        } else if (sleeping) {
+            synchronized (lock) {
+                retries = 0;
+                nextTry = 0;
+            }
         } else if (!Prefs.instant(c)) {
             unpause(c, "helper stopped");
         } else {

@@ -171,7 +171,11 @@ public class RedirectService extends AccessibilityService
         reload();
         startLogWatcher();
         Log.i(TAG, "RedirectService running; stockHomes=" + stockHomes.keySet() + " systemLog=" + logRunning);
-        FastHome.ensure(this, "redirect service connected");
+        if (screenOn) {
+            FastHome.setSleeping(this, false);
+        } else {
+            FastHome.setSleeping(this, true);
+        }
         FastHome.syncSelf(this);
         FastHome.changed();
 
@@ -225,6 +229,7 @@ public class RedirectService extends AccessibilityService
             if (on && !screenOn) screenOnAt = SystemClock.uptimeMillis();
             screenOn = on;
             if (!on) endVisit("screen off");
+            FastHome.setSleeping(c, !on);
         }
     };
 
